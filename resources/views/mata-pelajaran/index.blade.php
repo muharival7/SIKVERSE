@@ -2,7 +2,7 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            Data Mata Pelajaran
+            Data Materi
         </h2>
     </x-slot>
 
@@ -19,12 +19,12 @@
 
                 <div class="flex justify-between items-center mb-6">
                     <h3 class="text-lg font-bold">
-                        Daftar Mata Pelajaran
+                        Daftar Materi
                     </h3>
 
                     <a href="{{ route('mata-pelajaran.create') }}"
                        class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded">
-                        + Tambah Mata Pelajaran
+                        + Tambah Materi
                     </a>
                 </div>
 
@@ -34,7 +34,7 @@
                             <tr>
                                 <th class="border p-3">No</th>
                                 <th class="border p-3">Kode</th>
-                                <th class="border p-3">Nama Mata Pelajaran</th>
+                                <th class="border p-3">Nama Materi</th>
                                 <th class="border p-3">SKS</th>
                                 <th class="border p-3">Semester</th>
                                 <th class="border p-3">Status</th>
@@ -78,7 +78,7 @@
                                         <form action="{{ route('mata-pelajaran.destroy', $mapel->id) }}"
                                               method="POST"
                                               class="inline"
-                                              onsubmit="return confirm('Yakin ingin menghapus mata pelajaran ini?')">
+                                              onsubmit="return confirm('Yakin ingin menghapus materi ini?')">
                                             @csrf
                                             @method('DELETE')
 
@@ -92,7 +92,7 @@
                             @empty
                                 <tr>
                                     <td colspan="7" class="border p-4 text-center text-gray-500">
-                                        Belum ada data mata pelajaran.
+                                        Belum ada data materi.
                                     </td>
                                 </tr>
                             @endforelse

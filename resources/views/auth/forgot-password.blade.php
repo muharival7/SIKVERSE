@@ -19,7 +19,7 @@
                 <input class="sik-login-control" id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="email" placeholder="Masukkan alamat email">
                 @error('email')<p class="sik-login-error" role="alert">{{ $message }}</p>@enderror
             </div>
-            <button class="sik-login-submit" type="submit">Kirim tautan reset</button>
+            <button class="sik-login-submit" type="submit">KIRIM TAUTAN RESET</button>
         </form>
 
         <p class="sik-login-register"><a href="{{ route('login') }}">Kembali ke login</a></p>

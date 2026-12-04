@@ -154,8 +154,8 @@
                                 @endif
                             </div>
                             <div class="nilai-field nilai-field--mapel">
-                                <label class="form-label" for="mapel-{{ $catatan->id }}">Mata pelajaran</label>
-                                <input class="form-control {{ $formOld && $errors->has('nama_mapel') ? 'is-invalid' : '' }}" id="mapel-{{ $catatan->id }}" name="nama_mapel" list="mapel-options" value="{{ $formOld ? old('nama_mapel') : $catatan->mataPelajaran?->nama_mapel }}" placeholder="Masukkan nama mata pelajaran" maxlength="255" required>
+                                <label class="form-label" for="mapel-{{ $catatan->id }}">Materi</label>
+                                <input class="form-control {{ $formOld && $errors->has('nama_mapel') ? 'is-invalid' : '' }}" id="mapel-{{ $catatan->id }}" name="nama_mapel" list="mapel-options" value="{{ $formOld ? old('nama_mapel') : $catatan->mataPelajaran?->nama_mapel }}" placeholder="Masukkan nama materi" maxlength="255" required>
                                 @if ($formOld)
                                     @error('nama_mapel')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 @endif
@@ -249,8 +249,8 @@
                                 @endif
                             </div>
                             <div class="nilai-field nilai-field--mapel">
-                                <label class="form-label" for="mapel-baru-{{ $santri->id }}">Mata pelajaran</label>
-                                <input class="form-control {{ $createOld && $errors->has('nama_mapel') ? 'is-invalid' : '' }}" id="mapel-baru-{{ $santri->id }}" name="nama_mapel" list="mapel-options" value="{{ $createOld ? old('nama_mapel') : '' }}" placeholder="Masukkan nama mata pelajaran" maxlength="255" required>
+                                <label class="form-label" for="mapel-baru-{{ $santri->id }}">Materi</label>
+                                <input class="form-control {{ $createOld && $errors->has('nama_mapel') ? 'is-invalid' : '' }}" id="mapel-baru-{{ $santri->id }}" name="nama_mapel" list="mapel-options" value="{{ $createOld ? old('nama_mapel') : '' }}" placeholder="Masukkan nama materi" maxlength="255" required>
                                 @if ($createOld)
                                     @error('nama_mapel')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 @endif

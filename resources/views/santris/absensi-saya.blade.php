@@ -29,7 +29,7 @@
                     </h5>
 
                     <small class="text-muted">
-                        Nomor Induk: {{ $santri->nomor_induk }}
+                        NIM: {{ $santri->nomor_induk }}
                     </small>
                 </div>
 

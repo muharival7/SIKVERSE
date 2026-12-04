@@ -5,6 +5,7 @@ use App\Models\AbsensiDosen;
 use App\Models\InfrastrukturSik;
 use App\Models\PeriodeSik;
 use App\Models\User;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 function createDosenAttendanceFixture(): array
 {
@@ -70,9 +71,10 @@ test('admin can filter the database recap by period and instructor with a correc
         ->assertSee('16:00');
 });
 
-test('admin can view an instructor history and export the filtered database rows', function () {
+test('admin can view an instructor history and export the filtered database rows as xlsx', function () {
     $fixture = createDosenAttendanceFixture();
     createDosenAttendance($fixture['instructor'], $fixture['admin'], '2026-10-01', 'Hadir', '08:15', '15:45');
+    createDosenAttendance($fixture['otherInstructor'], $fixture['admin'], '2026-10-01', 'Hadir');
 
     $this->actingAs($fixture['admin'])
         ->get(route('rekap-absensi-dosen.show', [
@@ -85,18 +87,27 @@ test('admin can view an instructor history and export the filtered database rows
         ->assertSee('15:45')
         ->assertSee('100.0%');
 
-    $response = $this->get(route('rekap-absensi-dosen.export', [
+    $response = $this->actingAs($fixture['admin'])->get(route('rekap-absensi-dosen.export', [
         'periode_sik_id' => $fixture['period']->id,
         'infrastruktur_sik_id' => $fixture['instructor']->id,
     ]));
 
-    $response->assertOk()
-        ->assertHeader('content-type', 'text/csv; charset=UTF-8');
-    expect($response->streamedContent())
-        ->toContain('Dosen Rekap Satu')
-        ->toContain('NIP-REKAP-001')
-        ->toContain('08:15')
-        ->not->toContain('Dosen Rekap Dua');
+    $response->assertOk();
+    expect($response->headers->get('content-type'))->toContain('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    expect($response->headers->get('content-disposition'))->toContain('.xlsx');
+
+    $path = tempnam(sys_get_temp_dir(), 'rekap-dosen-').'.xlsx';
+    file_put_contents($path, $response->streamedContent());
+    $sheet = IOFactory::load($path)->getActiveSheet();
+    $values = $sheet->rangeToArray('A1:G20', null, true, false);
+
+    expect(collect($values)->flatten()->filter(fn ($value) => is_string($value))->implode(' '))->toContain('REKAP ABSENSI INSTRUKTUR SIKVERSE');
+    expect(collect($values)->flatten()->filter(fn ($value) => is_string($value))->implode(' '))->toContain('Dosen Rekap Satu');
+    expect(collect($values)->flatten()->filter(fn ($value) => is_string($value))->implode(' '))->toContain('NIP-REKAP-001');
+    expect(collect($values)->flatten()->filter(fn ($value) => is_string($value))->implode(' '))->toContain('ganjil_2026_rekap');
+    expect(collect($values)->flatten()->filter(fn ($value) => is_string($value))->implode(' '))->not->toContain('Dosen Rekap Dua');
+
+    @unlink($path);
 });
 
 test('empty instructor recap shows zero counts and a clear no-data message', function () {
@@ -106,7 +117,7 @@ test('empty instructor recap shows zero counts and a clear no-data message', fun
         ->get(route('rekap-absensi-dosen.index'))
         ->assertOk()
         ->assertSee('Dosen Rekap Satu')
-        ->assertSee('Belum ada data kehadiran dosen untuk filter ini.')
+        ->assertSee('Belum ada data kehadiran instruktur untuk filter ini.')
         ->assertSee('0.0%');
 });
 
@@ -117,7 +128,7 @@ test('the admin data-dosen page keeps attendance data without the header menu an
     $response = $this->actingAs($fixture['admin'])
         ->get(route('users.index'))
         ->assertOk()
-        ->assertSee('Rekap Kehadiran Dosen')
+        ->assertSee('Rekap Kehadiran Instruktur')
         ->assertSee('1 dari 1 catatan hadir')
         ->assertSee('Detail Riwayat');
 

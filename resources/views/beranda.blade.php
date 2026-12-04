@@ -26,17 +26,15 @@
         <section class="section about-section" id="tentang" aria-labelledby="about-title">
             <div class="section-title">
                 <div class="line" aria-hidden="true"></div>
-                <h2 id="about-title">Mengenal <span>SIKVERSE</span></h2>
+                <h2 id="about-title">Program Sekolah Islam Kebangsaan <span>(SIK)</span></h2>
             </div>
             <div class="about-layout">
                 <div class="about-copy">
-                    <p>Sekolah Islam Kebangsaan (SIK) merupakan program unggulan Fakultas Sains dan Teknologi UIN Imam Bonjol Padang. Program ini membantu mahasiswa memperdalam pemahaman keislaman sekaligus membangun karakter yang berlandaskan nilai keislaman, kebangsaan, dan kepedulian terhadap sesama.</p>
-                    <p>SIKVERSE adalah sistem informasi layanan SIK yang menyatukan pengelolaan santri, kelompok, kegiatan, kehadiran, kelulusan, dan sertifikat dalam satu tempat.</p>
-                    <p>Santri dapat melihat perkembangan kehadirannya, sementara instruktur dan admin mengelola kegiatan serta memantau peserta sesuai tanggung jawab masing-masing.</p>
-                    <p>Laporan kehadiran dan kelulusan membantu pengelola mengevaluasi pelaksanaan program SIK secara teratur.</p>
+                    <p>SIK adalah program unggulan di Fakultas Sains dan Teknologi (FST) yang merupakan pengayaan kajian keislaman dan dibentuk berdasarkan SK Dekan FST Nomor 42 Tahun 2022. Program ini dirancang untuk memperkuat pemahaman keislaman mahasiswa FST agar sejalan dengan nilai kebangsaan.</p>
+                    <p>Tujuan program ini adalah melayani pembelajaran sains dan teknologi dengan fondasi keislaman yang moderat dan berwawasan kemanusiaan. Mahasiswa diarahkan untuk mengintegrasikan keilmuan umum dan keislaman, sekaligus menumbuhkan integritas serta tanggung jawab sosial dan ekologis dalam pengembangan sains dan teknologi.</p>
                 </div>
                 <figure class="about-visual">
-                    <img src="{{ asset('images/hero-sik.jpg') }}" alt="Santri mengikuti kegiatan Sekolah Islam Kebangsaan">
+                    <img src="{{ asset('images/tentang-sik.jpg') }}" alt="Dokumentasi kegiatan Sekolah Islam Kebangsaan">
                 </figure>
             </div>
         </section>
@@ -48,7 +46,7 @@
             </div>
 
             <p class="services-intro">
-                SIKVERSE menyediakan layanan untuk membantu santri dan pengelola program Sekolah Islam Kebangsaan.
+                SIKVERSE menyediakan layanan akademik untuk membantu santri dan pengelola program Sekolah Islam Kebangsaan.
             </p>
 
             <div class="service-grid">
@@ -87,7 +85,7 @@
                 </nav>
 
                 <section class="footer-location" aria-label="Lokasi kampus">
-                    <span class="footer-kicker">LOKASI KAMPUS SIK</span>
+                    <span class="footer-kicker">LOKASI PEMBELAJARAN SIK </span>
                     <h3>UIN Imam Bonjol Padang</h3>
                     <p>Fakultas Sains dan Teknologi<br>Kampus III Sungai Bangek, Kel. Balai Gadang,<br>Kec. Koto Tangah, Kota Padang, Sumatera Barat 25174</p>
                     <a class="footer-map-link" href="https://www.google.com/maps/search/?api=1&amp;query=Fakultas+Sains+dan+Teknologi+UIN+Imam+Bonjol+Padang+Kampus+III+Sungai+Bangek" target="_blank" rel="noopener noreferrer">

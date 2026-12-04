@@ -33,14 +33,13 @@
 
     <div class="row g-3 mb-4">
         @foreach ([
-            ['Total catatan', $totalPertemuan],
             ['Total Hadir', $totalHadir],
             ['Total Izin', (int) ($summary->total_izin ?? 0)],
             ['Total Sakit', (int) ($summary->total_sakit ?? 0)],
             ['Total Alpha', (int) ($summary->total_alpha ?? 0)],
             ['Persentase hadir', number_format($persentase, 1, ',', '.').'%'],
         ] as [$label, $value])
-            <div class="col-6 col-md-4 col-xl-2">
+            <div class="col-6 col-md-4 col-lg">
                 <div class="card h-100 border-0 shadow-sm">
                     <div class="card-body">
                         <div class="text-muted small">{{ $label }}</div>
@@ -103,7 +102,7 @@
                     <tr>
                         <th>No</th>
                         <th>Nama Santri</th>
-                        <th>Nomor Induk</th>
+                        <th>NIM</th>
                         <th>Kelompok Asal</th>
                         <th>Tanggal Pelaksanaan</th>
                         <th>Kegiatan</th>

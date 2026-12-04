@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\SantriImportStatus;
 use App\Enums\UserRole;
+use App\Jobs\ProcessSantriImport;
 use App\Models\AnggotaPeriodeSik;
 use App\Models\Kelompok;
 use App\Models\PeriodeSik;
 use App\Models\Santri;
+use App\Models\SantriImportBatch;
 use App\Models\User;
+use App\Services\SantriImportService;
 use App\Services\SantriSpreadsheet;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -20,11 +24,15 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SantriController extends Controller
 {
+    public function __construct(private readonly SantriImportService $importService)
+    {
+    }
+
     public function index(Request $request): View
     {
         $filters = $request->validate([
@@ -57,8 +65,7 @@ class SantriController extends Controller
             $search = trim($filters['search']);
             $query->where(function ($builder) use ($search): void {
                 $builder->where('nomor_induk', 'like', "%{$search}%")
-                    ->orWhere('nama', 'like', "%{$search}%")
-                    ->orWhereHas('user', fn ($userQuery) => $userQuery->where('email', 'like', "%{$search}%"));
+                    ->orWhere('nama', 'like', "%{$search}%");
             });
         }
 
@@ -108,19 +115,44 @@ class SantriController extends Controller
     {
         $oldToken = $request->session()->pull('santri_import_token');
         $request->session()->forget('santri_import_corrections');
+        $request->session()->forget('santri_import_periode_id');
 
         if (is_string($oldToken) && Str::isUuid($oldToken)) {
-            Storage::disk('local')->delete($this->importStoragePath((int) $request->user()->id, $oldToken));
+            Storage::disk('local')->delete($this->importService->importStoragePath((int) $request->user()->id, $oldToken));
         }
 
-        return view('santris.import');
+        return view('santris.import', [
+            'periodes' => PeriodeSik::query()
+                ->where('status', 'Aktif')
+                ->orderByDesc('tahun')
+                ->orderBy('nama_periode')
+                ->get(),
+        ]);
     }
 
-    public function downloadImportTemplate(SantriSpreadsheet $spreadsheet): StreamedResponse
+    public function downloadImportTemplate(Request $request, SantriSpreadsheet $spreadsheet): StreamedResponse
     {
+        $validated = $request->validate([
+            'periode_sik_id' => ['nullable', 'integer', 'exists:periode_sik,id'],
+            'periode' => ['nullable', 'string', 'max:100'],
+        ]);
+        $periodName = trim((string) ($validated['periode'] ?? ''));
+
+        if ($periodName === '') {
+            $activePeriods = PeriodeSik::query()->where('status', 'Aktif');
+            $period = isset($validated['periode_sik_id'])
+                ? (clone $activePeriods)->find($validated['periode_sik_id'])
+                : null;
+            $period ??= (clone $activePeriods)
+                ->orderByDesc('tahun')
+                ->orderByDesc('tanggal_mulai')
+                ->first();
+            $periodName = (string) $period?->nama_periode;
+        }
+
         return response()->streamDownload(
-            function () use ($spreadsheet): void {
-                echo $spreadsheet->template();
+            function () use ($spreadsheet, $periodName): void {
+                echo $spreadsheet->template($periodName !== '' ? $periodName : null);
             },
             'template-data-santri.xlsx',
             [
@@ -132,12 +164,19 @@ class SantriController extends Controller
 
     public function downloadImportCredentials(Request $request, string $token): BinaryFileResponse
     {
-        $sessionToken = $request->session()->get('santri_credentials_token');
-        abort_unless(is_string($sessionToken) && hash_equals($sessionToken, $token), 403);
+        $batch = SantriImportBatch::query()->where('credentials_token', $token)->first();
 
-        $path = $this->credentialsStoragePath((int) $request->user()->id, $token);
+        abort_unless(
+            $batch !== null
+            && (int) $batch->user_id === (int) $request->user()->id
+            && $batch->status === SantriImportStatus::Berhasil,
+            403
+        );
+
+        $path = $this->importService->credentialsStoragePath((int) $batch->user_id, $token);
         abort_unless(Storage::disk('local')->exists($path), 404);
-        $request->session()->forget('santri_credentials_token');
+
+        $batch->forceFill(['credentials_token' => null])->save();
 
         return response()->download(
             Storage::disk('local')->path($path),
@@ -148,8 +187,9 @@ class SantriController extends Controller
 
     public function previewImport(Request $request, SantriSpreadsheet $spreadsheet): View|RedirectResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'file' => ['required', 'file', 'extensions:xlsx', 'max:10240'],
+            'periode_sik_id' => ['nullable', 'integer', Rule::exists('periode_sik', 'id')->where('status', 'Aktif')],
         ]);
 
         try {
@@ -165,11 +205,11 @@ class SantriController extends Controller
         $oldToken = $request->session()->get('santri_import_token');
 
         if (is_string($oldToken) && Str::isUuid($oldToken)) {
-            Storage::disk('local')->delete($this->importStoragePath((int) $request->user()->id, $oldToken));
+            Storage::disk('local')->delete($this->importService->importStoragePath((int) $request->user()->id, $oldToken));
         }
 
         $token = (string) Str::uuid();
-        $path = $this->importStoragePath((int) $request->user()->id, $token);
+        $path = $this->importService->importStoragePath((int) $request->user()->id, $token);
 
         if (! Storage::disk('local')->put($path, $request->file('file')->getContent())) {
             throw ValidationException::withMessages(['file' => 'File Excel tidak dapat disimpan untuk proses pratinjau.']);
@@ -177,6 +217,12 @@ class SantriController extends Controller
 
         $request->session()->put('santri_import_token', $token);
         $request->session()->forget('santri_import_corrections');
+
+        if (! empty($validated['periode_sik_id'])) {
+            $request->session()->put('santri_import_periode_id', (int) $validated['periode_sik_id']);
+        } else {
+            $request->session()->forget('santri_import_periode_id');
+        }
 
         return $this->renderImportPreview($request, $rows);
     }
@@ -192,7 +238,7 @@ class SantriController extends Controller
 
         abort_unless(hash_equals((string) $request->session()->get('santri_import_token'), $validated['import_token']), 403);
 
-        $path = $this->importStoragePath((int) $request->user()->id, $validated['import_token']);
+        $path = $this->importService->importStoragePath((int) $request->user()->id, $validated['import_token']);
 
         if (! Storage::disk('local')->exists($path)) {
             $request->session()->forget('santri_import_token');
@@ -208,7 +254,7 @@ class SantriController extends Controller
                 ->withErrors(['file' => $exception->getMessage()]);
         }
 
-        $corrections = $this->normalizeImportCorrections($validated['corrections'] ?? [], $rows);
+        $corrections = $this->importService->normalizeCorrections($validated['corrections'] ?? [], $rows);
         $request->session()->put('santri_import_corrections', $corrections);
 
         return $this->renderImportPreview($request, $rows, $corrections);
@@ -223,9 +269,22 @@ class SantriController extends Controller
             'corrections.*.kelompok' => ['nullable', 'string', 'max:20'],
         ]);
 
+        $existingBatch = SantriImportBatch::query()
+            ->where('import_token', $validated['import_token'])
+            ->where('user_id', $request->user()->id)
+            ->first();
+
+        if ($existingBatch !== null) {
+            $request->session()->forget('santri_import_token');
+            $request->session()->forget('santri_import_corrections');
+            $request->session()->forget('santri_import_periode_id');
+
+            return redirect()->route('santris.import.status', $existingBatch);
+        }
+
         abort_unless(hash_equals((string) $request->session()->get('santri_import_token'), $validated['import_token']), 403);
 
-        $path = $this->importStoragePath((int) $request->user()->id, $validated['import_token']);
+        $path = $this->importService->importStoragePath((int) $request->user()->id, $validated['import_token']);
 
         if (! Storage::disk('local')->exists($path)) {
             $request->session()->forget('santri_import_token');
@@ -241,156 +300,129 @@ class SantriController extends Controller
                 ->withErrors(['file' => $exception->getMessage()]);
         }
 
-        $corrections = $this->normalizeImportCorrections(
+        $corrections = $this->importService->normalizeCorrections(
             $validated['corrections'] ?? $request->session()->get('santri_import_corrections', []),
             $rows
         );
         $request->session()->put('santri_import_corrections', $corrections);
-        $rows = $this->applyImportCorrections($rows, $corrections);
-        $preview = $this->analyzeImportRows($rows);
+        $rows = $this->importService->applyCorrections($rows, $corrections);
+        $selectedPeriodId = $request->session()->get('santri_import_periode_id');
+        $preview = $this->importService->analyze($rows, is_numeric($selectedPeriodId) ? (int) $selectedPeriodId : null);
         $validRows = array_values(array_filter($preview['rows'], fn (array $row): bool => $row['category'] === 'valid'));
 
         if ($validRows === []) {
             return $this->renderImportPreview($request, $rows, $corrections);
         }
 
-        $credentials = [];
-        $credentialToken = null;
-        $credentialPath = null;
-
-        $groupIds = array_values(array_unique(array_filter(array_map(
-            fn (array $row): ?int => $row['data']['existing_group_id'],
-            $validRows
-        ))));
-        $groupsById = Kelompok::query()
-            ->whereIn('id', $groupIds)
-            ->where('status', 'Aktif')
-            ->get()
-            ->keyBy('id');
+        $batch = $this->queueImportBatch(
+            $request,
+            $validated['import_token'],
+            $path,
+            $corrections,
+            $preview,
+            is_numeric($selectedPeriodId) ? (int) $selectedPeriodId : null
+        );
 
         try {
-            DB::transaction(function () use (
-                $validRows,
-                $groupsById,
-                &$credentials,
-                &$credentialToken,
-                &$credentialPath,
-                $request
-            ): void {
-                foreach ($validRows as $row) {
-                    $data = $row['data'];
-
-                    $group = $groupsById->get($data['existing_group_id']);
-
-                    if ($group === null || (int) $group->periode_sik_id !== (int) $data['periode_sik_id']) {
-                        throw new RuntimeException('Kelompok atau periode berubah setelah pratinjau. Periksa ulang file sebelum import.');
-                    }
-
-                    $temporaryPassword = Str::random(16);
-                    $email = $data['email'] !== '' ? mb_strtolower($data['email']) : mb_strtolower($data['nomor_induk']).'@sik.test';
-
-                    $user = new User;
-                    $user->name = $data['nama'];
-                    $user->email = $email;
-                    $user->email_verified_at = config('sik.auth.require_email_verification') ? null : now();
-                    $user->password = $temporaryPassword;
-                    $user->role = UserRole::Santri;
-                    $user->must_change_password = true;
-                    $user->save();
-
-                    $santri = Santri::create([
-                        'user_id' => $user->id,
-                        'nomor_induk' => $data['nomor_induk'],
-                        'nama' => $data['nama'],
-                        'program_studi' => $data['program_studi'] !== '' ? $data['program_studi'] : null,
-                        'status' => $data['status'],
-                    ]);
-
-                    AnggotaPeriodeSik::create([
-                        'santri_id' => $santri->id,
-                        'periode_sik_id' => $data['periode_sik_id'],
-                        'kelompok_id' => $group->id,
-                        'tanggal_masuk' => now()->toDateString(),
-                        'status' => $data['status'],
-                    ]);
-
-                    $credentials[] = [
-                        'nomor_induk' => $data['nomor_induk'],
-                        'email' => $email,
-                        'password' => $temporaryPassword,
-                    ];
-
-                    if (! $user->hasVerifiedEmail()) {
-                        $credentials[array_key_last($credentials)]['user_id'] = $user->id;
-                    }
-                }
-
-                $credentialToken = (string) Str::uuid();
-                $credentialPath = $this->credentialsStoragePath((int) $request->user()->id, $credentialToken);
-
-                if (! Storage::disk('local')->put($credentialPath, $this->credentialsCsv($credentials))) {
-                    throw new RuntimeException('File kredensial sementara tidak dapat disimpan.');
-                }
-            });
-        } catch (QueryException|RuntimeException $exception) {
+            ProcessSantriImport::dispatch($batch->id)->afterCommit();
+        } catch (Throwable $exception) {
             report($exception);
+            $batch->refresh();
 
-            if (is_string($credentialPath)) {
-                Storage::disk('local')->delete($credentialPath);
+            if ($batch->status === SantriImportStatus::Menunggu) {
+                $batch->forceFill([
+                    'status' => SantriImportStatus::Gagal,
+                    'error_message' => 'Import tidak dapat dimulai karena antrean gagal. Periksa konfigurasi queue lalu unggah ulang file.',
+                    'finished_at' => now(),
+                ])->save();
             }
-
-            $request->session()->forget('santri_import_token');
-            $request->session()->forget('santri_import_corrections');
-            Storage::disk('local')->delete($path);
-
-            return redirect()->route('santris.import')
-                ->with('import_failure', [
-                    'failed' => count($preview['rows']),
-                    'message' => 'Data valid tidak tersimpan karena ada perubahan data atau kendala database. Unggah ulang file setelah memeriksa data.',
-                ]);
-        }
-
-        $emailFailures = 0;
-
-        foreach ($credentials as $index => $credential) {
-            if (! isset($credential['user_id'])) {
-                continue;
-            }
-
-            try {
-                User::findOrFail($credential['user_id'])->sendEmailVerificationNotification();
-            } catch (Throwable $exception) {
-                report($exception);
-                $emailFailures++;
-            }
-
-            unset($credentials[$index]['user_id']);
-        }
-
-        $previousCredentialsToken = $request->session()->get('santri_credentials_token');
-
-        if (is_string($previousCredentialsToken) && Str::isUuid($previousCredentialsToken)) {
-            Storage::disk('local')->delete($this->credentialsStoragePath((int) $request->user()->id, $previousCredentialsToken));
-        }
-
-        if (is_string($credentialToken)) {
-            $request->session()->put('santri_credentials_token', $credentialToken);
         }
 
         $request->session()->forget('santri_import_token');
         $request->session()->forget('santri_import_corrections');
-        Storage::disk('local')->delete($path);
+        $request->session()->forget('santri_import_periode_id');
 
-        return redirect()->route('santris.index')
-            ->with('import_result', [
-                'valid' => $preview['valid'],
-                'invalid' => $preview['invalid'],
-                'duplicate' => $preview['duplicate'],
-                'created' => count($credentials),
-                'failed' => $preview['invalid'] + $preview['duplicate'],
-                'email_failures' => $emailFailures,
-                'credentials_available' => $credentials !== [],
+        return redirect()->route('santris.import.status', $batch);
+    }
+
+    public function importStatus(Request $request, SantriImportBatch $batch): View
+    {
+        abort_unless((int) $batch->user_id === (int) $request->user()->id, 403);
+
+        return view('santris.import-status', ['batch' => $batch]);
+    }
+
+    public function retryImport(Request $request, SantriImportBatch $batch): RedirectResponse
+    {
+        abort_unless((int) $batch->user_id === (int) $request->user()->id, 403);
+
+        $isStale = $batch->status === SantriImportStatus::Diproses
+            && $batch->started_at !== null
+            && $batch->started_at->lt(now()->subMinutes(15));
+
+        abort_unless($isStale, 422);
+
+        try {
+            ProcessSantriImport::dispatch($batch->id)->afterCommit();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return redirect()->route('santris.import.status', $batch)
+                ->withErrors(['queue' => 'Antrean import belum dapat dijalankan. Periksa konfigurasi queue.']);
+        }
+
+        return redirect()->route('santris.import.status', $batch);
+    }
+
+    /**
+     * @param  array<int, array{kelompok: string}>  $corrections
+     * @param  array{rows: list<array<string, mixed>>, valid: int, invalid: int, duplicate: int, total: int}  $preview
+     */
+    private function queueImportBatch(
+        Request $request,
+        string $importToken,
+        string $filePath,
+        array $corrections,
+        array $preview,
+        ?int $selectedPeriodId
+    ): SantriImportBatch {
+        $userId = (int) $request->user()->id;
+
+        $existing = SantriImportBatch::query()
+            ->where('import_token', $importToken)
+            ->where('user_id', $userId)
+            ->first();
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        try {
+            return SantriImportBatch::create([
+                'token' => (string) Str::uuid(),
+                'import_token' => $importToken,
+                'user_id' => $userId,
+                'file_path' => $filePath,
+                'corrections' => $corrections,
+                'periode_sik_id' => $selectedPeriodId,
+                'status' => SantriImportStatus::Menunggu,
+                'total_rows' => $preview['total'],
+                'valid_rows' => $preview['valid'],
+                'invalid_rows' => $preview['invalid'],
+                'duplicate_rows' => $preview['duplicate'],
             ]);
+        } catch (QueryException $exception) {
+            $existing = SantriImportBatch::query()
+                ->where('import_token', $importToken)
+                ->where('user_id', $userId)
+                ->first();
+
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            throw $exception;
+        }
     }
 
     public function create(): View
@@ -404,314 +436,19 @@ class SantriController extends Controller
      */
     private function renderImportPreview(Request $request, array $rows, array $corrections = []): View
     {
-        $rows = $this->applyImportCorrections($rows, $corrections);
+        $rows = $this->importService->applyCorrections($rows, $corrections);
+        $selectedPeriodId = $request->session()->get('santri_import_periode_id');
+        $selectedPeriod = is_numeric($selectedPeriodId)
+            ? PeriodeSik::query()->find((int) $selectedPeriodId)
+            : null;
 
         return view('santris.import-preview', [
-            'preview' => $this->analyzeImportRows($rows),
+            'preview' => $this->importService->analyze($rows, $selectedPeriod?->id),
             'importToken' => $request->session()->get('santri_import_token'),
+            'selectedPeriod' => $selectedPeriod,
         ]);
     }
 
-    /**
-     * @param  array<mixed>  $corrections
-     * @param  list<array<string, mixed>>  $rows
-     * @return array<int, array{kelompok: string}>
-     */
-    private function normalizeImportCorrections(array $corrections, array $rows): array
-    {
-        $normalized = [];
-
-        foreach ($corrections as $index => $fields) {
-            $indexString = (string) $index;
-
-            if (! ctype_digit($indexString) || ! array_key_exists((int) $index, $rows)) {
-                throw ValidationException::withMessages([
-                    'corrections' => 'Pilihan data pratinjau tidak cocok dengan file yang sedang diproses. Muat ulang pratinjau.',
-                ]);
-            }
-
-            $groupId = trim((string) ($fields['kelompok'] ?? ''));
-
-            if ($groupId === '') {
-                continue;
-            }
-
-            $normalized[(int) $index] = ['kelompok' => $groupId];
-        }
-
-        return $normalized;
-    }
-
-    /**
-     * @param  list<array<string, mixed>>  $rows
-     * @param  array<int, array{kelompok: string}>  $corrections
-     * @return list<array<string, mixed>>
-     */
-    private function applyImportCorrections(array $rows, array $corrections): array
-    {
-        foreach ($corrections as $index => $fields) {
-            if (array_key_exists($index, $rows)) {
-                $rows[$index]['selected_kelompok_id'] = $fields['kelompok'];
-            }
-        }
-
-        return $rows;
-    }
-
-    /**
-     * @param  list<array{row: int, sheet: string, nomor_induk: string, nama: string, program_studi: string, kelompok: string, periode: string, status: string, email: string}>  $rows
-     * @return array{rows: list<array{row: int, sheet: string, category: string, reasons: list<string>, data: array<string, mixed>}>, valid: int, invalid: int, duplicate: int, total: int}
-     */
-    private function analyzeImportRows(array $rows): array
-    {
-        $activePeriods = PeriodeSik::query()->where('status', 'Aktif')->get();
-        $periodsByName = $activePeriods->keyBy(fn (PeriodeSik $period): string => $this->normalizePeriodLookup($period->nama_periode));
-        $groups = Kelompok::query()
-            ->whereIn('periode_sik_id', $activePeriods->pluck('id'))
-            ->where('status', 'Aktif')
-            ->get();
-        $groupsByName = $groups->keyBy(fn (Kelompok $group): string => $group->periode_sik_id.'|'.$this->normalizeLookupValue($group->nama_kelompok));
-        $groupsByPeriod = $groups->groupBy('periode_sik_id');
-        $groupsByNameAcrossPeriods = Kelompok::query()->with('periode')->get()
-            ->groupBy(fn (Kelompok $group): string => $this->normalizeLookupValue($group->nama_kelompok));
-        $numbers = array_values(array_unique(array_filter(
-            array_map(fn (array $row): string => trim($row['nomor_induk']), $rows),
-            fn (string $number): bool => $number !== ''
-        )));
-        $emails = array_values(array_unique(array_filter(array_map(
-            fn (array $row): string => trim($row['email']) !== '' ? mb_strtolower(trim($row['email'])) : (trim($row['nomor_induk']) !== '' ? mb_strtolower(trim($row['nomor_induk'])).'@sik.test' : ''),
-            $rows
-        ))));
-        $existingNumbers = Santri::query()->whereIn('nomor_induk', $numbers)->pluck('nomor_induk')->mapWithKeys(fn (string $number): array => [$number => true]);
-        $existingEmails = User::query()->whereIn('email', $emails)->pluck('email')->mapWithKeys(fn (string $email): array => [mb_strtolower($email) => true]);
-        $seenNumbers = [];
-        $seenEmails = [];
-        $analyzedRows = [];
-        $validCount = 0;
-        $invalidCount = 0;
-        $duplicateCount = 0;
-
-        foreach ($rows as $row) {
-            $number = trim($row['nomor_induk']);
-            $email = mb_strtolower(trim($row['email']));
-            $emailForAccount = $email !== '' ? $email : ($number !== '' ? mb_strtolower($number).'@sik.test' : '');
-            $name = trim($row['nama']);
-            $programStudy = trim($row['program_studi']);
-            $groupName = trim((string) preg_replace('/\s+/', ' ', $row['kelompok']));
-            $selectedGroupId = trim((string) ($row['selected_kelompok_id'] ?? ''));
-            $statusFromFile = trim($row['status']);
-            $status = $statusFromFile !== '' ? $statusFromFile : 'Aktif';
-            $periodName = $this->normalizePeriodLookup($row['periode']);
-            $period = $periodName !== '' ? $periodsByName->get($periodName) : null;
-            $availableGroups = $period !== null
-                ? $groupsByPeriod->get($period->id, collect())->sortBy('nama_kelompok')->values()
-                : collect();
-            $availableGroupsById = $availableGroups->keyBy('id');
-            $reasons = [];
-            $nimDuplicate = $number !== '' && ($existingNumbers->has($number) || isset($seenNumbers[$number]));
-            $emailDuplicate = $emailForAccount !== '' && ($existingEmails->has($emailForAccount) || isset($seenEmails[$emailForAccount]));
-            $isDuplicate = $nimDuplicate || $emailDuplicate;
-            $missingFields = [];
-
-            if ($number === '') {
-                $missingFields[] = 'NIM';
-            } elseif (mb_strlen($number) > 255) {
-                $reasons[] = 'NIM maksimal 255 karakter.';
-            } elseif (preg_match('/^[0-9]+$/', $number) !== 1) {
-                $reasons[] = 'NIM mengandung karakter selain angka.';
-            }
-
-            if ($name === '') {
-                $missingFields[] = 'Nama santri';
-            } elseif (mb_strlen($name) > 255) {
-                $reasons[] = 'Nama santri maksimal 255 karakter.';
-            }
-
-            if (mb_strlen($programStudy) > 255) {
-                $reasons[] = 'Program Studi maksimal 255 karakter.';
-            }
-
-            if ($groupName === '') {
-                $missingFields[] = 'Kelompok';
-            } elseif (mb_strlen($groupName) > 100) {
-                $reasons[] = 'Nama kelompok maksimal 100 karakter.';
-            }
-
-            if ($period === null) {
-                $missingFields[] = 'Periode';
-                $reasons[] = 'Periode tidak ditemukan atau tidak aktif. Isi periode pada baris data atau judul sheet dengan semester dan tahun yang sesuai.';
-            }
-
-            if (! in_array($status, ['Aktif', 'Tidak Aktif'], true)) {
-                $reasons[] = 'Status harus Aktif atau Tidak Aktif.';
-            }
-
-            if ($email !== '' && (! filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 255)) {
-                $reasons[] = 'Alamat email tidak valid atau melebihi 255 karakter.';
-            } elseif ($email === '' && config('sik.auth.require_email_verification')) {
-                $missingFields[] = 'Email';
-            }
-
-            if ($missingFields !== []) {
-                $reasons[] = 'Data wajib belum lengkap. Yang belum diisi: '.implode(', ', $missingFields).'.';
-            }
-
-            if ($selectedGroupId !== '') {
-                if (ctype_digit($selectedGroupId) && $availableGroupsById->has((int) $selectedGroupId)) {
-                    $group = $availableGroupsById->get((int) $selectedGroupId);
-                } else {
-                    $group = null;
-                    $reasons[] = 'Kelompok yang dipilih tidak tersedia pada periode ini. Pilih kelompok lain lalu tekan Periksa ulang.';
-                }
-            } else {
-                $group = $period !== null && $groupName !== ''
-                    ? $groupsByName->get($period->id.'|'.$this->normalizeLookupValue($groupName))
-                    : null;
-
-                if ($group === null && $period !== null && $groupName !== '') {
-                    $sameNameGroups = $groupsByNameAcrossPeriods->get($this->normalizeLookupValue($groupName), collect());
-                    $inactiveInPeriod = $sameNameGroups->first(
-                        fn (Kelompok $candidate): bool => (int) $candidate->periode_sik_id === (int) $period->id && $candidate->status !== 'Aktif'
-                    );
-                    $otherPeriod = $sameNameGroups->first(
-                        fn (Kelompok $candidate): bool => (int) $candidate->periode_sik_id !== (int) $period->id
-                    );
-
-                    if ($inactiveInPeriod !== null) {
-                        $reasons[] = "Kelompok tidak aktif. {$groupName} pada periode {$period->nama_periode} berstatus tidak aktif; pilih kelompok Aktif lalu tekan Periksa ulang.";
-                    } elseif ($otherPeriod !== null) {
-                        $reasons[] = "Kelompok tidak sesuai periode. {$groupName} termasuk periode {$otherPeriod->periode?->nama_periode}, bukan {$period->nama_periode}. Pilih kelompok pada periode yang benar.";
-                    } else {
-                        $reasons[] = "Kelompok tidak ditemukan. {$groupName} belum tersedia pada periode {$period->nama_periode}; pilih kelompok yang tersedia lalu tekan Periksa ulang.";
-                    }
-                }
-            }
-
-            if ($nimDuplicate) {
-                $reasons[] = 'NIM sudah terdaftar.';
-            }
-
-            if ($emailDuplicate) {
-                $reasons[] = 'Email sudah terdaftar.';
-            }
-
-            $category = $isDuplicate ? 'duplicate' : (count($reasons) > 0 ? 'invalid' : 'valid');
-
-            if ($category === 'valid') {
-                $validCount++;
-            } elseif ($category === 'duplicate') {
-                $duplicateCount++;
-            } else {
-                $invalidCount++;
-            }
-
-            if ($number !== '') {
-                $seenNumbers[$number] = true;
-            }
-
-            if ($emailForAccount !== '') {
-                $seenEmails[$emailForAccount] = true;
-            }
-
-            $analyzedRows[] = [
-                'row' => $row['row'],
-                'sheet' => $row['sheet'],
-                'category' => $category,
-                'reasons' => $reasons,
-                'data' => [
-                    'nomor_induk' => $number,
-                    'nama' => $name,
-                    'program_studi' => $programStudy,
-                    'kelompok' => $group?->nama_kelompok ?? $groupName,
-                    'kelompok_excel' => $groupName,
-                    'kelompok_options' => $availableGroups->map(fn (Kelompok $option): array => [
-                        'id' => (int) $option->id,
-                        'nama' => $option->nama_kelompok,
-                    ])->all(),
-                    'selected_kelompok_id' => $selectedGroupId !== '' ? $selectedGroupId : (string) ($group?->id ?? ''),
-                    'periode_label' => $period?->nama_periode ?? trim($row['periode']),
-                    'periode_sik_id' => $period?->id,
-                    'status' => $status,
-                    'status_defaulted' => $statusFromFile === '',
-                    'email' => $email,
-                    'email_akun' => $emailForAccount,
-                    'existing_group_id' => $group?->id,
-                ],
-            ];
-        }
-
-        return [
-            'rows' => $analyzedRows,
-            'valid' => $validCount,
-            'invalid' => $invalidCount,
-            'duplicate' => $duplicateCount,
-            'total' => count($analyzedRows),
-        ];
-    }
-
-    private function normalizePeriodLookup(string $period): string
-    {
-        if (preg_match('/\b(ganjil|genap)\b.{0,80}?\b((?:19|20)\d{2})\b/ui', $period, $matches) === 1) {
-            return $matches[1].'_'.$matches[2];
-        }
-
-        if (preg_match('/\b((?:19|20)\d{2})\b.{0,80}?\b(ganjil|genap)\b/ui', $period, $matches) === 1) {
-            return $matches[2].'_'.$matches[1];
-        }
-
-        return $this->normalizeLookupValue($period);
-    }
-
-    private function normalizeLookupValue(string $value): string
-    {
-        return mb_strtolower(trim((string) preg_replace('/\s+/', ' ', $value)));
-    }
-
-    private function importStoragePath(int $userId, string $token): string
-    {
-        return 'imports/santri/'.$userId.'/'.$token.'.xlsx';
-    }
-
-    private function credentialsStoragePath(int $userId, string $token): string
-    {
-        return 'imports/santri-credentials/'.$userId.'/'.$token.'.csv';
-    }
-
-    /** @param list<array{nomor_induk: string, email: string, password: string, user_id?: int}> $credentials */
-    private function credentialsCsv(array $credentials): string
-    {
-        $stream = fopen('php://temp', 'w+b');
-
-        if ($stream === false) {
-            throw new RuntimeException('Daftar kredensial tidak dapat disiapkan.');
-        }
-
-        fputcsv($stream, ['Nomor Induk', 'Username/email', 'Password sementara'], ',', '"', '');
-
-        foreach ($credentials as $credential) {
-            $values = array_map($this->safeCsvValue(...), [
-                $credential['nomor_induk'],
-                $credential['email'],
-                $credential['password'],
-            ]);
-            fputcsv($stream, $values, ',', '"', '');
-        }
-
-        rewind($stream);
-        $contents = stream_get_contents($stream);
-        fclose($stream);
-
-        if (! is_string($contents)) {
-            throw new RuntimeException('Daftar kredensial tidak dapat dibaca.');
-        }
-
-        return $contents;
-    }
-
-    private function safeCsvValue(string $value): string
-    {
-        return preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
-    }
 
     public function store(Request $request): RedirectResponse
     {
@@ -732,8 +469,8 @@ class SantriController extends Controller
             'fingerprint_id' => ['nullable', 'string', 'max:255', 'unique:fingerprints,fingerprint_id'],
             'status' => ['required', Rule::in(['Aktif', 'Tidak Aktif'])],
         ], [
-            'nomor_induk.regex' => 'Nomor Induk/NIM hanya boleh berisi angka 0-9.',
-            'nomor_induk.unique' => 'Nomor Induk/NIM sudah terdaftar.',
+            'nomor_induk.regex' => 'NIM hanya boleh berisi angka 0-9.',
+            'nomor_induk.unique' => 'NIM sudah terdaftar.',
         ]);
 
         $temporaryPassword = Str::random(12);
@@ -816,7 +553,7 @@ class SantriController extends Controller
                     }
 
                     if (preg_match('/^[0-9]+$/', (string) $value) !== 1) {
-                        $fail('Nomor Induk/NIM hanya boleh berisi angka 0-9.');
+                        $fail('NIM hanya boleh berisi angka 0-9.');
                     }
                 },
                 Rule::unique('santris')->ignore($santri->id),
@@ -841,7 +578,7 @@ class SantriController extends Controller
             ],
             'status' => ['required', Rule::in(['Aktif', 'Tidak Aktif'])],
         ], [
-            'nomor_induk.unique' => 'Nomor Induk/NIM sudah terdaftar.',
+            'nomor_induk.unique' => 'NIM sudah terdaftar.',
         ]);
 
         $fingerprintId = $validated['fingerprint_id'] ?? null;

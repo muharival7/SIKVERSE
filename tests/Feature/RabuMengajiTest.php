@@ -129,7 +129,9 @@ function makeRabuMengajiFixture(): array
     return compact(
         'admin',
         'instructorUser',
+        'instructor',
         'otherInstructorUser',
+        'otherInstructor',
         'group',
         'otherGroup',
         'santri',
@@ -257,19 +259,36 @@ test('input page receives pertemuan object not absensi id', function () {
         ->assertSee('Input Kehadiran Rabu Mengaji');
 });
 
-test('instructor cannot open rabu mengaji pages after the module is locked to admin', function () {
+test('active instructor can read rabu mengaji pages but only assigned substitute can open input page', function () {
     $fixture = makeRabuMengajiFixture();
+
+    $meeting = Pertemuan::query()->create([
+        'kegiatan_id' => $fixture['activity']->id,
+        'pertemuan_ke' => 2,
+        'tanggal' => '2026-11-25',
+        'status' => 'Terlaksana',
+        'instruktur_pengganti_id' => $fixture['instructor']->id,
+    ]);
 
     $this->actingAs($fixture['instructorUser'])
         ->get(route('rabu-mengaji.index'))
-        ->assertForbidden();
+        ->assertOk()
+        ->assertSee('Rabu Mengaji');
 
     $this->actingAs($fixture['instructorUser'])
         ->get(route('rabu-mengaji.show', $fixture['attendance']))
-        ->assertForbidden();
+        ->assertOk();
+
+    $this->actingAs($fixture['instructorUser'])
+        ->get(route('rabu-mengaji.input', $meeting))
+        ->assertOk();
 
     $this->actingAs($fixture['otherInstructorUser'])
-        ->get(route('rabu-mengaji.input', $fixture['attendance']->pertemuan_id))
+        ->get(route('rabu-mengaji.index'))
+        ->assertOk();
+
+    $this->actingAs($fixture['otherInstructorUser'])
+        ->get(route('rabu-mengaji.input', $meeting))
         ->assertForbidden();
 });
 
@@ -318,7 +337,7 @@ test('admin can input attendance for rabu mengaji meeting', function () {
     ]);
 });
 
-test('instruktur_siK cannot input attendance for shared rabu mengaji activity', function () {
+test('active instructor cannot input attendance for shared rabu mengaji activity when not assigned as substitute', function () {
     $fixture = makeRabuMengajiFixture();
 
     $meeting = Pertemuan::query()->create([
@@ -344,7 +363,7 @@ test('instruktur_siK cannot input attendance for shared rabu mengaji activity', 
     ]);
 });
 
-test('instruktur_siK cannot input attendance for santri from another group', function () {
+test('assigned substitute instructor can input attendance for shared rabu mengaji meeting', function () {
     $fixture = makeRabuMengajiFixture();
 
     $meeting = Pertemuan::query()->create([
@@ -352,6 +371,7 @@ test('instruktur_siK cannot input attendance for santri from another group', fun
         'pertemuan_ke' => 2,
         'tanggal' => '2026-11-25',
         'status' => 'Terlaksana',
+        'instruktur_pengganti_id' => $fixture['instructor']->id,
     ]);
 
     $this->actingAs($fixture['instructorUser'])
@@ -361,12 +381,52 @@ test('instruktur_siK cannot input attendance for santri from another group', fun
                 $fixture['otherMembership']->id => 'Hadir',
             ],
         ])
+        ->assertRedirect(route('rabu-mengaji.index'))
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('absensi_sik', [
+        'anggota_periode_sik_id' => $fixture['otherMembership']->id,
+        'pertemuan_id' => $meeting->id,
+        'status' => 'Hadir',
+        'dicatat_oleh' => $fixture['instructor']->id,
+    ]);
+});
+
+test('manipulated rabu mengaji meeting id cannot bypass assigned substitute authorization', function () {
+    $fixture = makeRabuMengajiFixture();
+
+    $assignedMeeting = Pertemuan::query()->create([
+        'kegiatan_id' => $fixture['activity']->id,
+        'pertemuan_ke' => 2,
+        'tanggal' => '2026-11-25',
+        'status' => 'Terlaksana',
+        'instruktur_pengganti_id' => $fixture['instructor']->id,
+    ]);
+
+    $unassignedMeeting = Pertemuan::query()->create([
+        'kegiatan_id' => $fixture['activity']->id,
+        'pertemuan_ke' => 3,
+        'tanggal' => '2026-12-02',
+        'status' => 'Terlaksana',
+    ]);
+
+    $this->actingAs($fixture['instructorUser'])
+        ->post(route('rabu-mengaji.store'), [
+            'pertemuan_id' => $unassignedMeeting->id,
+            'status' => [
+                $fixture['otherMembership']->id => 'Hadir',
+            ],
+        ])
         ->assertForbidden();
 
     $this->assertDatabaseMissing('absensi_sik', [
         'anggota_periode_sik_id' => $fixture['otherMembership']->id,
-        'pertemuan_id' => $meeting->id,
-        'status' => 'Hadir',
+        'pertemuan_id' => $unassignedMeeting->id,
+    ]);
+
+    $this->assertDatabaseMissing('absensi_sik', [
+        'anggota_periode_sik_id' => $fixture['otherMembership']->id,
+        'pertemuan_id' => $assignedMeeting->id,
     ]);
 });
 
@@ -412,6 +472,33 @@ test('ka lab mutu cannot input attendance', function () {
             ],
         ])
         ->assertForbidden();
+});
+
+test('active instructor cannot change rabu mengaji attendance even for manipulated meeting id', function () {
+    $fixture = makeRabuMengajiFixture();
+
+    $assignedMeeting = Pertemuan::query()->create([
+        'kegiatan_id' => $fixture['activity']->id,
+        'pertemuan_ke' => 4,
+        'tanggal' => '2026-12-09',
+        'status' => 'Terlaksana',
+        'instruktur_pengganti_id' => $fixture['otherInstructor']->id,
+    ]);
+
+    $this->actingAs($fixture['instructorUser'])
+        ->post(route('rabu-mengaji.store'), [
+            'pertemuan_id' => $assignedMeeting->id,
+            'status' => [
+                $fixture['attendance']->anggota_periode_sik_id => 'Hadir',
+            ],
+        ])
+        ->assertForbidden();
+
+    $this->assertDatabaseMissing('absensi_sik', [
+        'anggota_periode_sik_id' => $fixture['attendance']->anggota_periode_sik_id,
+        'pertemuan_id' => $assignedMeeting->id,
+        'status' => 'Hadir',
+    ]);
 });
 
 test('cancelled meeting cannot receive attendance', function () {

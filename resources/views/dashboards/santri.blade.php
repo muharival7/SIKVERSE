@@ -23,7 +23,7 @@
 
         <div class="sd-profile-summary" aria-label="Informasi peserta">
             <span class="sd-profile-chip">
-                <span class="sd-chip-label">Nomor induk</span>
+                <span class="sd-chip-label">NIM</span>
                 <strong>{{ $santri?->nomor_induk ?? 'Belum tersedia' }}</strong>
             </span>
             <span class="sd-profile-chip">

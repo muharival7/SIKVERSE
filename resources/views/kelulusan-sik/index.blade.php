@@ -6,7 +6,7 @@
     @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
     @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
     <div class="card shadow-sm"><div class="table-responsive">
-        <table class="table table-bordered table-hover align-middle mb-0"><thead><tr><th>No</th><th>Nomor Induk</th><th>Santri</th><th>Periode</th><th>Kelompok</th><th>Kehadiran</th><th>Status Kelulusan</th><th>Tanggal</th><th>Keterangan Status</th><th>Aksi</th></tr></thead>
+        <table class="table table-bordered table-hover align-middle mb-0"><thead><tr><th>No</th><th>NIM</th><th>Santri</th><th>Periode</th><th>Kelompok</th><th>Kehadiran</th><th>Status Kelulusan</th><th>Tanggal</th><th>Keterangan Status</th><th>Aksi</th></tr></thead>
             <tbody>@forelse ($kelulusan as $item)
                 <tr>
                     <td>{{ $kelulusan->firstItem() + $loop->index }}</td>

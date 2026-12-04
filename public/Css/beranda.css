@@ -22,22 +22,14 @@
     --white: #FFFFFF;
 
     /* Ukuran (px Figma), batas bawah supaya tetap terbaca di layar kecil */
-    --nav-h: max(64px, calc(var(--u) * 238));
-    --logo: max(38px, calc(var(--u) * 100));
-    --fs-brand: max(15px, calc(var(--u) * 36));
-    --fs-brand-sub: max(9px, calc(var(--u) * 22));
-    --fs-menu: max(12px, calc(var(--u) * 42));
-    --fs-login: max(12px, calc(var(--u) * 34));
-    --fs-h1: max(44px, calc(var(--u) * 140));
-    --fs-h3: max(18px, calc(var(--u) * 62));
-    --fs-hero-p: max(14px, calc(var(--u) * 44));
-    --fs-title: max(24px, calc(var(--u) * 80));
-    /* Pita lengkung identitas FST untuk navigasi atas. */
-    --nav-shape: url('/images/fst-header-component.png');
-
-    /* Lengkung sisi kanan hero memakai warna FST. */
-    --hero-shape: url('/images/fst-hero-edge.svg?v=3');
-
+    --nav-h: clamp(72px, 7vw, 92px);
+    --fs-menu: clamp(13px, .95vw, 16px);
+    --fs-login: clamp(13px, .95vw, 15px);
+    --fs-h1: clamp(44px, 5.3vw, 68px);
+    --fs-h3: clamp(20px, 2.6vw, 32px);
+    --fs-hero-p: clamp(16px, 1.8vw, 22px);
+    --fs-title: clamp(24px, 2.8vw, 36px);
+    --hero-ornament: url('/images/fst-hero-ribbon.png');
 }
 
 /* ========================= RESET ========================= */
@@ -57,7 +49,6 @@ body {
     font-family: 'Poppins', sans-serif;
     color: var(--black);
     background: var(--white);
-    overflow-x: hidden;
 }
 
 a {
@@ -71,126 +62,79 @@ main {
 
 /* ========================= NAVBAR ========================= */
 
-.navbar {
-    position: fixed;
-    top: 0;
-    left: 0;
+.sik-public-header {
+    position: relative;
     z-index: 20;
-
-    width: 100%;
-    height: var(--nav-h);
-    padding: 0 4%;
-
     display: flex;
     align-items: center;
     justify-content: space-between;
-
-    background: transparent;
-    transition: background-color .2s ease, box-shadow .2s ease, backdrop-filter .2s ease;
+    gap: clamp(12px, 2vw, 24px);
+    width: 100%;
+    min-height: var(--nav-h);
+    padding: 0 clamp(12px, 2.5vw, 32px) 0 0;
+    background: var(--white);
+    border-bottom: 1px solid rgba(23, 23, 23, .06);
+    box-shadow: 0 2px 12px rgba(23, 23, 23, .04);
+    overflow: clip;
 }
 
-.navbar.is-scrolled {
-    background: rgba(255, 255, 255, .97);
-    box-shadow: 0 8px 24px rgba(25, 20, 20, .12);
-    backdrop-filter: blur(10px);
-}
-
-/* Bentuk putih melengkung + pita merah dan olive */
-.navbar::before {
-    content: "";
-    position: absolute;
-    z-index: 1;
-
-    top: 0;
-    left: 0;
-
-    width: 51.9%;
-    aspect-ratio: 1398 / 238;
-
-    background: var(--nav-shape) no-repeat left top / 100% 100%;
-    pointer-events: none;
-}
-
-.brand,
-.nav-menu {
-    position: relative;
-    z-index: 3;
-}
-
-/* Logo */
-
-.brand {
+.sik-public-header .brand {
     display: flex;
     align-items: center;
-    gap: calc(var(--u) * 22);
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: min(720px, 58vw);
+    line-height: 0;
+    text-decoration: none;
 }
 
-@media (min-width: 701px) {
-    .navbar .brand {
-        display: none;
-    }
-}
-
-.brand-logo {
-    width: var(--logo);
-    height: var(--logo);
-    object-fit: contain;
-}
-
-.brand-text h2 {
-    font-family: 'Konkhmer Sleokchher', sans-serif;
-    color: #111111;
-    font-size: var(--fs-brand);
-    font-weight: 700;
-    line-height: 1.1;
-}
-
-.brand-text small {
+.sik-public-header .brand-lockup {
     display: block;
-    font-family: 'Laila', sans-serif;
-    font-size: var(--fs-brand-sub);
-    color: #222222;
-    margin-top: 2px;
+    width: 100%;
+    max-height: var(--nav-h);
+    height: auto;
+    object-fit: contain;
+    object-position: left center;
 }
 
-/* Menu navigasi */
-
-.nav-menu {
+.sik-public-header .nav-menu {
+    position: relative;
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: clamp(6px, .75vw, 18px);
-    margin-left: auto;
-    margin-right: clamp(16px, 3.8vw, 76px);
+    flex: 0 0 auto;
+    gap: clamp(4px, .6vw, 14px);
+    margin: 0;
+    padding: .5rem 0;
+    line-height: normal;
 }
 
-.nav-menu a {
+.sik-public-header .nav-menu a {
     font-family: 'Kanchenjunga', sans-serif;
     color: #171717;
-    font-size: clamp(13px, 1.12vw, 22px);
-    font-weight: 400;
+    font-size: var(--fs-menu);
+    font-weight: 500;
     line-height: 1.2;
-
     transition: color .25s ease, background .25s ease;
 }
 
-.nav-menu .nav-link {
+.sik-public-header .nav-menu .nav-link {
     padding: clamp(7px, .65vw, 13px) clamp(12px, 1.15vw, 22px);
     border-radius: 999px;
 }
 
-.nav-menu .nav-link.active {
-    background: rgba(228, 228, 228, .9);
+.sik-public-header .nav-menu .nav-link.active {
+    background: rgba(255, 255, 255, .84);
+    color: #171717;
 }
 
-.nav-menu .nav-link:hover {
-    background: rgba(240, 240, 240, .95);
+.sik-public-header .nav-menu .nav-link:hover {
+    background: rgba(255, 255, 255, .92);
     color: var(--red-dark);
 }
 
-/* Tombol Login */
-
-.nav-menu .btn-login {
+.sik-public-header .nav-menu .btn-login {
     min-width: clamp(84px, 5vw, 112px);
     margin-left: clamp(8px, 1.2vw, 24px);
 
@@ -205,7 +149,7 @@ main {
     color: #FFFFFF;
 
     font-family: 'Poppins', sans-serif;
-    font-size: clamp(13px, 1.05vw, 20px);
+    font-size: var(--fs-login);
     font-weight: 500;
     line-height: 1.3;
 
@@ -213,7 +157,7 @@ main {
     transition: background .25s ease;
 }
 
-.nav-login-icon {
+.sik-public-header .nav-login-icon {
     width: 1em;
     height: 1em;
     margin-right: .45em;
@@ -221,18 +165,81 @@ main {
     stroke-width: 1.7;
 }
 
-.nav-menu .btn-login:hover {
+.sik-public-header .nav-menu .btn-login:hover {
     background: #8E2B2B;
     color: #FFFFFF;
 }
 
-@media (min-width: 701px) {
-    .nav-menu {
-        position: absolute;
-        top: 50%;
-        right: clamp(16px, 3.8vw, 76px);
-        margin: 0;
-        transform: translateY(-50%);
+@media (max-width: 1100px) {
+    :root {
+        --nav-h: clamp(64px, 8vw, 78px);
+    }
+
+    .sik-public-header {
+        padding-right: clamp(10px, 2vw, 20px);
+    }
+
+    .sik-public-header .brand {
+        max-width: min(560px, 54vw);
+    }
+
+    .sik-public-header .nav-menu {
+        gap: 2px;
+    }
+
+    .sik-public-header .nav-menu .nav-link {
+        padding: 8px 10px;
+        font-size: 13px;
+    }
+
+    .sik-public-header .nav-menu .btn-login {
+        min-width: 0;
+        margin-left: 6px;
+        padding: 8px 12px;
+        font-size: 13px;
+    }
+}
+
+@media (max-width: 760px) {
+    .sik-public-header {
+        flex-wrap: wrap;
+        justify-content: center;
+        padding: 0;
+        gap: 0;
+    }
+
+    .sik-public-header .brand {
+        width: 100%;
+        max-width: 100%;
+        justify-content: center;
+        border-bottom: 1px solid rgba(23, 23, 23, .06);
+    }
+
+    .sik-public-header .brand-lockup {
+        width: min(100%, 520px);
+        max-height: 78px;
+        margin-inline: auto;
+    }
+
+    .sik-public-header .nav-menu {
+        width: 100%;
+        padding: 8px 12px 10px;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px;
+    }
+
+    .sik-public-header .nav-menu .nav-link {
+        padding: 7px 10px;
+        font-size: 12px;
+    }
+
+    .sik-public-header .nav-menu .btn-login {
+        min-height: 34px;
+        margin-left: 2px;
+        padding: 7px 12px;
+        border-radius: 8px;
+        font-size: 12px;
     }
 }
 
@@ -245,54 +252,54 @@ main {
     isolation: isolate;
 
     width: 100%;
-    min-height: max(480px, calc(var(--u) * 1092));
+    min-height: clamp(500px, 35vw, 640px);
 
     display: flex;
     align-items: center;
 
     overflow: hidden;
+    padding-top: 0;
 
-    background-color: #0b0b0b;
+    background-color: #451e20;
     background-image:
         linear-gradient(
             90deg,
-            rgba(0, 0, 0, .35) 0%,
-            rgba(0, 0, 0, .16) 55%,
-            rgba(0, 0, 0, .06) 100%
+            rgba(24, 14, 14, .62) 0%,
+            rgba(24, 14, 14, .36) 38%,
+            rgba(24, 14, 14, .12) 68%,
+            rgba(24, 14, 14, .08) 100%
         ),
         linear-gradient(
             180deg,
-            rgba(0, 0, 0, .05) 0%,
+            rgba(0, 0, 0, .06) 0%,
             rgba(0, 0, 0, 0) 35%,
-            rgba(0, 0, 0, .2) 100%
+            rgba(0, 0, 0, .18) 100%
         ),
         url('/images/hero-sik.jpg');
 
     background-size: cover;
-    background-position: center 48%;
+    background-position: center 42%;
 }
 
-/* Lengkung kanan: merah, olive, merah tua, lalu hitam */
 .hero::before {
-    content: "";
     position: absolute;
     z-index: 1;
-
     top: 0;
     right: 0;
     bottom: 0;
-    left: 0;
-
-    background: var(--hero-shape) no-repeat right top / 100% 100%;
+    width: min(34vw, 420px);
+    background: var(--hero-ornament) no-repeat right top / contain;
+    content: "";
     pointer-events: none;
+    opacity: .98;
 }
 
 .hero-content {
     position: relative;
     z-index: 5;
 
-    width: 70%;
-    padding: calc(var(--u) * 60) var(--pad-x);
+    width: min(1080px, 100%);
+    padding: clamp(40px, 5vw, 78px) 24px clamp(52px, 5.5vw, 90px) var(--pad-x);
 
     color: #FFFFFF;
 }
@@ -394,37 +401,37 @@ main {
     display: grid;
     align-content: center;
     gap: clamp(10px, .9vw, 18px);
+    max-width: 680px;
     font-size: clamp(14px, 1.05vw, 20px);
     line-height: 1.8;
 }
 
 .sik-home-page .about-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr);
-    align-items: center;
-    gap: clamp(24px, 4vw, 72px);
-    max-width: 1600px;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+    gap: clamp(28px, 4vw, 56px);
+    max-width: 1280px;
     margin-inline: auto;
+    align-items: center;
 }
 
 .sik-home-page .about-copy p {
     margin: 0;
 }
 
-
 .sik-home-page .about-visual {
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    min-height: 300px;
+    width: min(100%, 560px);
     margin: 0;
-    aspect-ratio: 1.35 / 1;
-    border-radius: 28px;
+    justify-self: end;
+    aspect-ratio: 4 / 3;
+    border-radius: 24px;
     background: #f3eeee;
     box-shadow: 0 16px 40px rgba(43, 26, 26, .12);
 }
 
-/* Hilangkan garis dan bentuk dekorasi */
 .sik-home-page .about-visual::after {
     display: none;
     content: none;
@@ -434,7 +441,6 @@ main {
     display: block;
     width: 100%;
     height: 100%;
-    min-height: 300px;
     object-fit: cover;
     object-position: center;
     border-radius: inherit;
@@ -446,33 +452,32 @@ main {
 
 .services {
     background: linear-gradient(180deg, #FFFFFF 0%, #F1F1F1 100%);
-
-    padding: calc(var(--u) * 110) 5.2% calc(var(--u) * 130);
+    padding: calc(var(--u) * 110) clamp(24px, 5vw, 100px) calc(var(--u) * 130);
 }
 
 .services-intro {
-    max-width: calc(var(--u) * 1500);
+    max-width: 900px;
 
     font-family: 'Poppins', sans-serif;
-    font-size: max(12px, calc(var(--u) * 30));
+    font-size: clamp(14px, 1vw, 18px);
     color: #666666;
 
     line-height: 1.8;
     margin-bottom: calc(var(--u) * 56);
 }
 
-/* 6 kartu: 4 di baris pertama, 2 di baris kedua (seperti Figma) */
+/* Kartu layanan mengikuti jumlah kolom yang tersedia. */
 .service-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
 
-    gap: calc(var(--u) * 36);
+    gap: clamp(14px, 1.5vw, 28px);
 }
 
 .service-card {
     background: #FFFFFF;
 
-    padding: calc(var(--u) * 36) calc(var(--u) * 38);
+    padding: clamp(20px, 2vw, 34px);
 
     border-radius: max(8px, calc(var(--u) * 24));
     border: 1px solid #EADADA;
@@ -688,19 +693,6 @@ main {
 /* ========================= TABLET ========================= */
 
 @media (max-width: 1000px) {
-
-    .navbar {
-        padding: 0 3%;
-    }
-
-    .nav-menu {
-        margin-right: 2%;
-    }
-
-    .nav-menu .btn-login {
-        margin-left: 1vw;
-    }
-
     .hero-content {
         width: 80%;
     }
@@ -714,20 +706,39 @@ main {
         gap: 18px;
     }
 
-    .sik-home-page .about-layout {
-        grid-template-columns: minmax(0, 1.05fr) minmax(240px, .95fr);
-        gap: 26px;
+    .site-footer-grid {
+        grid-template-columns: minmax(0, 1.25fr) minmax(120px, .75fr);
+        gap: 28px 36px;
     }
+
+    .footer-location {
+        grid-column: 1 / -1;
+    }
+
 }
 
 /* ========================= MOBILE ========================= */
 
+@media (max-width: 980px) {
+    .sik-home-page .about-layout {
+        grid-template-columns: 1fr;
+        gap: 24px;
+    }
+
+    .sik-home-page .about-copy {
+        max-width: 100%;
+    }
+
+    .sik-home-page .about-visual {
+        justify-self: stretch;
+        width: 100%;
+        max-width: 720px;
+    }
+}
+
 @media (max-width: 700px) {
 
     :root {
-        --fs-brand: 20px;
-        --fs-brand-sub: 9px;
-        --logo: 42px;
         --fs-menu: 13px;
         --fs-login: 13px;
         --fs-h1: clamp(40px, 11vw, 56px);
@@ -740,65 +751,20 @@ main {
         scroll-padding-top: 0;
     }
 
-    .navbar {
-        position: relative;
-
-        height: auto;
-        min-height: 78px;
-
-        background: #FFFFFF;
-
-        flex-direction: column;
-        align-items: flex-start;
-
-        padding: 12px 18px;
-        gap: 10px;
-    }
-
-    .navbar::before {
-        display: none;
-    }
-
-    .navbar .brand {
-        display: flex;
-    }
-
-    .brand {
-        gap: 12px;
-    }
-
-    .nav-menu {
-        width: 100%;
-
-        flex-wrap: wrap;
-        justify-content: flex-start;
-        margin: 0;
-        gap: 6px;
-    }
-
-    .nav-menu .nav-link {
-        padding: 7px 12px;
-    }
-
-    .nav-menu .btn-login {
-        min-width: auto;
-        margin-left: auto;
-        padding: 8px 16px;
-    }
-
     .hero {
-        min-height: 460px;
+        min-height: 480px;
+        padding-top: 0;
         background-position: center;
     }
 
     .hero::before {
-        left: auto;
-        width: 34%;
+        width: min(42vw, 180px);
+        opacity: .92;
     }
 
     .hero-content {
         width: 100%;
-        padding: 32px 20px;
+        padding: 36px 20px 44px;
     }
 
     .hero-content h1 {
@@ -810,7 +776,7 @@ main {
     }
 
     .hero-content p {
-        max-width: none;
+        max-width: 34rem;
         line-height: 1.7;
     }
 
@@ -837,17 +803,9 @@ main {
         gap: 14px;
     }
 
-    .sik-home-page .about-layout {
-        grid-template-columns: 1fr;
-    }
-
     .sik-home-page .about-visual {
-        min-height: 220px;
-        aspect-ratio: 1.45 / 1;
-    }
-
-    .sik-home-page .about-visual img {
-        min-height: 220px;
+        max-width: 100%;
+        aspect-ratio: 4 / 3;
     }
 
     .service-card {
@@ -903,140 +861,6 @@ main {
     :root {
         --fs-h1: 38px;
         --fs-h3: 16px;
-        --fs-brand: 18px;
     }
 
-    .nav-menu {
-        gap: 4px;
-    }
-}
-
-/* Keep long public-page copy readable on wide screens and let the activity photo breathe. */
-.services {
-    padding-right: clamp(24px, 5vw, 100px);
-    padding-left: clamp(24px, 5vw, 100px);
-}
-
-.services-intro {
-    max-width: 900px;
-    font-size: clamp(14px, 1vw, 18px);
-}
-
-.service-grid {
-    gap: clamp(14px, 1.5vw, 28px);
-}
-
-.service-card {
-    padding: clamp(20px, 2vw, 34px);
-}
-
-
-/* ===== PENYESUAIAN TAMPILAN MENGENAL SIKVERSE ===== */
-
-.sik-home-page .about-section {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    min-height: 620px;
-}
-
-.sik-home-page .about-section .section-title {
-    position: relative;
-    z-index: 2;
-    width: 60%;
-}
-
-.sik-home-page .about-layout {
-    display: block;
-    max-width: none;
-    position: static;
-}
-
-.sik-home-page .about-copy {
-    position: relative;
-    z-index: 2;
-    width: 58%;
-    max-width: 950px;
-}
-
-/* Foto memenuhi sisi kanan */
-.sik-home-page .about-visual {
-    position: absolute;
-    z-index: 1;
-    top: 0;
-    right: 0;
-    width: 52%;
-    height: 100%;
-    min-height: 0;
-    aspect-ratio: auto;
-    margin: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    overflow: hidden;
-}
-
-/* Gradasi putih agar foto menyatu dengan teks */
-.sik-home-page .about-visual::after {
-    display: block;
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-        90deg,
-        #ffffff 0%,
-        rgba(255,255,255,.96) 12%,
-        rgba(255,255,255,.72) 34%,
-        rgba(255,255,255,.18) 62%,
-        rgba(255,255,255,0) 78%
-    );
-    pointer-events: none;
-}
-
-.sik-home-page .about-visual img {
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    display: block;
-    object-fit: cover;
-    object-position: center;
-    border-radius: 0;
-}
-
-/* Tampilan HP */
-@media (max-width: 700px) {
-    .sik-home-page .about-section {
-        min-height: auto;
-    }
-
-    .sik-home-page .about-section .section-title {
-        width: 100%;
-    }
-
-    .sik-home-page .about-layout {
-        display: grid;
-        grid-template-columns: 1fr;
-    }
-
-    .sik-home-page .about-copy {
-        width: 100%;
-    }
-
-    .sik-home-page .about-visual {
-        position: relative;
-        width: 100%;
-        height: auto;
-        min-height: 220px;
-        aspect-ratio: 1.45 / 1;
-        border-radius: 18px;
-    }
-
-    .sik-home-page .about-visual::after {
-        display: none;
-    }
-
-    .sik-home-page .about-visual img {
-        min-height: 220px;
-        border-radius: 18px;
-    }
 }

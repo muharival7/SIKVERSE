@@ -16,9 +16,8 @@
 
     {{-- Tailwind Laravel --}}
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @stack('styles')
-
     <link rel="stylesheet" href="{{ asset('Css/app-shell.css') }}?v={{ filemtime(public_path('Css/app-shell.css')) }}">
+    @stack('styles')
 </head>
 
 <body class="font-sans antialiased">

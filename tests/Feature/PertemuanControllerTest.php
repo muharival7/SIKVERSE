@@ -10,6 +10,7 @@ use App\Models\PeriodeSik;
 use App\Models\Pertemuan;
 use App\Models\Santri;
 use App\Models\User;
+use App\Services\AttendanceRecapService;
 use Illuminate\Support\Facades\DB;
 
 function createPertemuanFixture(array $overrides = []): array
@@ -109,7 +110,7 @@ test('pertemuan dengan tanggal dalam rentang periode berhasil dibuat', function 
         ->exists());
 });
 
-test('pertemuan dengan tanggal sebelum periode ditolak', function () {
+test('pertemuan dengan tanggal sebelum rentang periode dapat dibuat', function () {
     $fixture = createPertemuanFixture();
 
     $this->actingAs($fixture['admin'])
@@ -120,12 +121,17 @@ test('pertemuan dengan tanggal sebelum periode ditolak', function () {
             'status' => 'Terjadwal',
             'kelompok_host_id' => $fixture['kelompok']->id,
         ])
-        ->assertSessionHasErrors('tanggal');
+        ->assertRedirect(route('pertemuan.index'))
+        ->assertSessionHas('success');
 
-    $this->assertDatabaseCount('pertemuan', 1);
+    $this->assertTrue(DB::table('pertemuan')
+        ->where('kegiatan_id', $fixture['kegiatan']->id)
+        ->where('pertemuan_ke', 2)
+        ->whereDate('tanggal', '2025-12-31')
+        ->exists());
 });
 
-test('pertemuan dengan tanggal setelah periode ditolak', function () {
+test('pertemuan dengan tanggal setelah rentang periode dapat dibuat', function () {
     $fixture = createPertemuanFixture();
 
     $this->actingAs($fixture['admin'])
@@ -136,9 +142,14 @@ test('pertemuan dengan tanggal setelah periode ditolak', function () {
             'status' => 'Terjadwal',
             'kelompok_host_id' => $fixture['kelompok']->id,
         ])
-        ->assertSessionHasErrors('tanggal');
+        ->assertRedirect(route('pertemuan.index'))
+        ->assertSessionHas('success');
 
-    $this->assertDatabaseCount('pertemuan', 1);
+    $this->assertTrue(DB::table('pertemuan')
+        ->where('kegiatan_id', $fixture['kegiatan']->id)
+        ->where('pertemuan_ke', 2)
+        ->whereDate('tanggal', '2027-01-01')
+        ->exists());
 });
 
 test('tanggal pertemuan yang sudah memiliki absensi tetap terkunci saat diupdate', function () {
@@ -183,4 +194,112 @@ test('pertemuan tanpa absensi dapat diupdate tanggalnya', function () {
         ->where('id', $fixture['pertemuan']->id)
         ->whereDate('tanggal', '2026-07-01')
         ->exists());
+});
+
+test('nomor pertemuan di atas batas kolom ditolak', function (int $pertemuanKe) {
+    $fixture = createPertemuanFixture();
+
+    $this->actingAs($fixture['admin'])
+        ->post(route('pertemuan.store'), [
+            'kegiatan_id' => $fixture['kegiatan']->id,
+            'pertemuan_ke' => $pertemuanKe,
+            'tanggal' => '2026-06-15',
+            'status' => 'Terjadwal',
+            'kelompok_host_id' => $fixture['kelompok']->id,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasErrors('pertemuan_ke');
+
+    $this->assertDatabaseMissing('pertemuan', [
+        'kegiatan_id' => $fixture['kegiatan']->id,
+        'pertemuan_ke' => $pertemuanKe,
+    ]);
+})->with([
+    'satu di atas batas' => 256,
+    'nilai pada log error' => 1231,
+]);
+
+test('nomor pertemuan pada batas kolom berhasil dibuat', function () {
+    $fixture = createPertemuanFixture();
+
+    $this->actingAs($fixture['admin'])
+        ->post(route('pertemuan.store'), [
+            'kegiatan_id' => $fixture['kegiatan']->id,
+            'pertemuan_ke' => 255,
+            'tanggal' => '2026-06-15',
+            'status' => 'Terjadwal',
+            'kelompok_host_id' => $fixture['kelompok']->id,
+        ])
+        ->assertRedirect(route('pertemuan.index'))
+        ->assertSessionHas('success');
+
+    $this->assertDatabaseHas('pertemuan', [
+        'kegiatan_id' => $fixture['kegiatan']->id,
+        'pertemuan_ke' => 255,
+    ]);
+});
+
+test('kegagalan sinkronisasi rekap membatalkan penyimpanan pertemuan', function () {
+    $fixture = createPertemuanFixture();
+
+    $this->mock(AttendanceRecapService::class, function ($mock): void {
+        $mock->shouldReceive('syncForPertemuan')
+            ->once()
+            ->andThrow(new RuntimeException('Sinkronisasi rekap gagal.'));
+    });
+
+    $this->withoutExceptionHandling();
+
+    try {
+        $this->actingAs($fixture['admin'])
+            ->post(route('pertemuan.store'), [
+                'kegiatan_id' => $fixture['kegiatan']->id,
+                'pertemuan_ke' => 2,
+                'tanggal' => '2026-06-15',
+                'status' => 'Terjadwal',
+                'kelompok_host_id' => $fixture['kelompok']->id,
+            ]);
+
+        $this->fail('Kegagalan sinkronisasi seharusnya diteruskan sebagai exception.');
+    } catch (RuntimeException $exception) {
+        expect($exception->getMessage())->toBe('Sinkronisasi rekap gagal.');
+    }
+
+    $this->assertDatabaseMissing('pertemuan', [
+        'kegiatan_id' => $fixture['kegiatan']->id,
+        'pertemuan_ke' => 2,
+    ]);
+});
+
+test('status pertemuan dapat diubah melalui formulir', function () {
+    $fixture = createPertemuanFixture();
+
+    $this->actingAs($fixture['admin'])
+        ->put(route('pertemuan.update', $fixture['pertemuan']), [
+            'kegiatan_id' => $fixture['kegiatan']->id,
+            'pertemuan_ke' => 1,
+            'tanggal' => '2026-06-15',
+            'status' => 'Terlaksana',
+            'kelompok_host_id' => $fixture['kelompok']->id,
+        ])
+        ->assertRedirect(route('pertemuan.index'))
+        ->assertSessionHas('success');
+
+    $this->assertDatabaseHas('pertemuan', [
+        'id' => $fixture['pertemuan']->id,
+        'status' => 'Terlaksana',
+    ]);
+});
+
+test('pertemuan tanpa absensi dapat dihapus', function () {
+    $fixture = createPertemuanFixture();
+
+    $this->actingAs($fixture['admin'])
+        ->delete(route('pertemuan.destroy', $fixture['pertemuan']))
+        ->assertRedirect(route('pertemuan.index'))
+        ->assertSessionHas('success');
+
+    $this->assertDatabaseMissing('pertemuan', [
+        'id' => $fixture['pertemuan']->id,
+    ]);
 });

@@ -1,6 +1,6 @@
 .sik-dashboard {
-    --sd-maroon: #760d0e;
-    --sd-maroon-dark: #5b090a;
+    --sd-maroon: var(--sik-maroon);
+    --sd-maroon-dark: var(--sik-maroon-dark);
     --sd-rose: #f5dcdc;
     --sd-rose-light: #fcf3f2;
     --sd-green: #1f7659;
@@ -26,6 +26,15 @@
     border-radius: 22px;
     background: linear-gradient(116deg, #f6dddd 0%, #fff8f5 68%, #fff 100%);
     box-shadow: 0 12px 30px rgba(69, 28, 28, .07);
+}
+
+.admin-dashboard .admin-dashboard-welcome {
+    min-height: 168px;
+    padding: clamp(1.15rem, 1.8vw, 1.75rem) clamp(1.25rem, 2.2vw, 2rem);
+}
+
+.admin-dashboard .sd-section-head {
+    margin-bottom: .25rem;
 }
 
 .sd-welcome::after {
@@ -1252,7 +1261,7 @@
 
 @media (max-width: 767.98px) {
     .sik-dashboard {
-        padding-top: 1rem !important;
+        padding-top: 1rem;
     }
 
     .sd-welcome {

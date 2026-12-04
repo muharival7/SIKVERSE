@@ -5,19 +5,19 @@
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
         <div>
             <span class="text-uppercase fw-bold small" style="color:#760d12;letter-spacing:.12em">Riwayat kehadiran</span>
-            <h1 class="h2 fw-bold mb-1">{{ $instructor->nama ?: $instructor->user?->name ?: 'Dosen' }}</h1>
-            <p class="text-muted mb-0">NIP: {{ $instructor->nip ?: 'Belum tersedia' }}</p>
+            <h1 class="h2 fw-bold mb-1">{{ $instructor->nama ?: $instructor->user?->name ?: 'Instruktur' }}</h1>
+            <p class="text-muted mb-0">KODE: {{ $instructor->nip ?: 'Belum tersedia' }}</p>
         </div>
         <div class="d-flex gap-2">
             <a class="btn btn-outline-secondary" href="{{ route('rekap-absensi-dosen.index', array_filter($filters)) }}">Kembali ke rekap</a>
             @if ($tableAvailable)
-                <a class="btn btn-outline-danger" href="{{ route('rekap-absensi-dosen.export', array_filter(['periode_sik_id' => $filters['periode_sik_id'], 'infrastruktur_sik_id' => $instructor->id])) }}">Unduh CSV</a>
+                <a class="btn btn-outline-danger" href="{{ route('rekap-absensi-dosen.export', array_filter(['periode_sik_id' => $filters['periode_sik_id'], 'infrastruktur_sik_id' => $instructor->id])) }}">Unduh Excel</a>
             @endif
         </div>
     </div>
 
     @if (! $tableAvailable)
-        <div class="alert alert-info" role="status">Tabel absensi dosen belum tersedia. Jalankan migration absensi dosen setelah membuat backup database.</div>
+        <div class="alert alert-info" role="status">Tabel absensi instruktur belum tersedia. Jalankan migration absensi instruktur setelah membuat backup database.</div>
     @else
         <form method="GET" action="{{ route('rekap-absensi-dosen.show', $instructor) }}" class="card border-0 shadow-sm mb-4">
             <div class="card-body row g-3 align-items-end">
@@ -59,7 +59,7 @@
                                 <td>{{ $catatan->pencatat?->name ?: '—' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="text-center text-muted py-5">Belum ada riwayat kehadiran untuk dosen ini pada filter terpilih.</td></tr>
+                            <tr><td colspan="6" class="text-center text-muted py-5">Belum ada riwayat kehadiran untuk instruktur ini pada filter terpilih.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

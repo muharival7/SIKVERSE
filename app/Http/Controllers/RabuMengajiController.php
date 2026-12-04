@@ -269,15 +269,7 @@ class RabuMengajiController extends Controller
                 fn (Builder $query): mixed => $this->attendanceAuthorizationService->scopeSharedActivity($query)
             );
 
-        $instruktur = $this->resolveInstruktur($user);
-
-        if ($instruktur instanceof InfrastrukturSik) {
-            abort_unless(
-                $this->attendanceAuthorizationService->isActiveInstructor($instruktur),
-                403,
-                'Instruktur tidak aktif tidak berwenang melihat kehadiran.'
-            );
-        }
+        $this->resolveInstruktur($user);
 
         return $query;
     }

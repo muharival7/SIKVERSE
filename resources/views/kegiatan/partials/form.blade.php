@@ -5,12 +5,16 @@
         @error('nama_kegiatan')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
     <div class="col-md-6">
-        <label class="form-label" for="jenis_kegiatan">Jenis Kegiatan</label>
+        <label class="form-label" for="jenis_kegiatan">Ruang Belajar</label>
+        @php($ruangTerpilih = (string) old('jenis_kegiatan', $kegiatan?->jenis_kegiatan ?? ''))
         <select class="form-select @error('jenis_kegiatan') is-invalid @enderror" id="jenis_kegiatan" name="jenis_kegiatan" required>
-            <option value="">Pilih jenis</option>
-            @foreach (['Kelas', 'Aula'] as $jenis)
-                <option value="{{ $jenis }}" @selected(old('jenis_kegiatan', $kegiatan?->jenis_kegiatan) === $jenis)>{{ $jenis }}</option>
+            <option value="">Pilih ruang belajar</option>
+            @foreach ($ruangBelajar as $kode => $label)
+                <option value="{{ $kode }}" @selected($ruangTerpilih === $kode)>{{ $label }}</option>
             @endforeach
+            @if ($ruangTerpilih !== '' && ! array_key_exists($ruangTerpilih, $ruangBelajar))
+                <option value="{{ $ruangTerpilih }}" selected>{{ $ruangTerpilih }} (data lama)</option>
+            @endif
         </select>
         @error('jenis_kegiatan')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
@@ -25,7 +29,7 @@
         @error('periode_sik_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
     <div class="col-md-6">
-        <label class="form-label" for="kelompok_id">Kelompok <span class="text-muted">(wajib untuk kegiatan kelas)</span></label>
+        <label class="form-label" for="kelompok_id">Kelompok <span class="text-muted">(wajib untuk ruang kelas selain Aula)</span></label>
         <select class="form-select @error('kelompok_id') is-invalid @enderror" id="kelompok_id" name="kelompok_id">
             <option value="">Semua Kelompok</option>
             @foreach ($kelompok as $item)

@@ -160,7 +160,7 @@ test('admin can download a structurally valid XLSX template with supported heade
     expect($zip->open($path))->toBeTrue();
     expect($zip->getFromName('[Content_Types].xml'))->toContain('spreadsheetml.sheet.main+xml')
         ->and($zip->getFromName('xl/workbook.xml'))->toContain('Data Santri')
-        ->and($zip->getFromName('xl/worksheets/sheet1.xml'))->toContain('Nomor Induk/NIM');
+        ->and($zip->getFromName('xl/worksheets/sheet1.xml'))->toContain('NIM');
     $zip->close();
     @unlink($path);
 });
@@ -493,23 +493,41 @@ test('template XLSX memuat semua komponen Office Open XML yang wajib dan valid',
         $sheetXpath->registerNamespace('m', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
         $headers = [];
 
-        foreach ($sheetXpath->query('/m:worksheet/m:sheetData/m:row[@r="1"]/m:c/m:is/m:t') as $node) {
+        foreach ($sheetXpath->query('/m:worksheet/m:sheetData/m:row[@r="4"]/m:c/m:is/m:t') as $node) {
             $headers[] = $node->nodeValue;
         }
 
         expect($headers)->toBe([
-            'Nomor Induk/NIM',
-            'Nama Santri',
-            'Program Studi',
-            'Kelompok',
-            'Periode',
-            'Status Santri',
-            'Email (opsional)',
+            'NO.',
+            'NIM',
+            'NAMA',
+            'PROGRAM STUDI',
+            'KELOMPOK',
         ]);
+
+        $titleRows = [];
+
+        foreach ([1, 2, 3] as $rowNumber) {
+            $titleNode = $sheetXpath->query('/m:worksheet/m:sheetData/m:row[@r="'.$rowNumber.'"]/m:c/m:is/m:t')->item(0);
+            $titleRows[] = $titleNode?->nodeValue;
+        }
+
+        expect($titleRows[0])->toBe('PEMBAGIAN KELOMPOK SIK 1')
+            ->and($titleRows[1])->toContain('SEMESTER')
+            ->and($titleRows[2])->toBe('FAKULTAS SAINS DAN TEKNOLOGI');
+
+        $mergedCells = [];
+
+        foreach ($sheetXpath->query('/m:worksheet/m:mergeCells/m:mergeCell') as $node) {
+            $mergedCells[] = $node->getAttribute('ref');
+        }
+
+        expect($mergedCells)->toBe(['A1:E1', 'A2:E2', 'A3:E3']);
 
         $sheetXml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
         expect(str_contains($sheetXml, 'Jenis Kelamin'))->toBeFalse()
-            ->and(str_contains($sheetXml, 'A1:G1'))->toBeTrue();
+            ->and(str_contains($sheetXml, 'A1:E4'))->toBeTrue()
+            ->and(str_contains($sheetXml, 'A4:E4'))->toBeTrue();
 
         $zip->close();
     } finally {
@@ -519,6 +537,7 @@ test('template XLSX memuat semua komponen Office Open XML yang wajib dan valid',
 
 test('template XLSX dapat dibaca ulang oleh parser import Santri', function () {
     $admin = User::factory()->create(['role' => UserRole::Admin]);
+    createSantriImportGroup();
     $contents = $this->actingAs($admin)->get(route('santris.import.template'))->streamedContent();
 
     $templatePath = tempnam(sys_get_temp_dir(), 'sik-template-source-');
@@ -530,14 +549,12 @@ test('template XLSX dapat dibaca ulang oleh parser import Santri', function () {
         expect($source->open($templatePath))->toBeTrue();
 
         $originalSheet = (string) $source->getFromName('xl/worksheets/sheet1.xml');
-        $dataRow = '<row r="2">'
-            .'<c r="A2" t="inlineStr"><is><t>001234</t></is></c>'
-            .'<c r="B2" t="inlineStr"><is><t>Alya Rahma</t></is></c>'
-            .'<c r="C2" t="inlineStr"><is><t>Sistem Informasi</t></is></c>'
-            .'<c r="D2" t="inlineStr"><is><t>Teknologi</t></is></c>'
-            .'<c r="E2" t="inlineStr"><is><t>ganjil_2026</t></is></c>'
-            .'<c r="F2" t="inlineStr"><is><t>Aktif</t></is></c>'
-            .'<c r="G2" t="inlineStr"><is><t>alya@example.test</t></is></c>'
+        $dataRow = '<row r="5">'
+            .'<c r="A5" t="inlineStr"><is><t>1</t></is></c>'
+            .'<c r="B5" t="inlineStr"><is><t>001234</t></is></c>'
+            .'<c r="C5" t="inlineStr"><is><t>Alya Rahma</t></is></c>'
+            .'<c r="D5" t="inlineStr"><is><t>Sistem Informasi</t></is></c>'
+            .'<c r="E5" t="inlineStr"><is><t>Teknologi</t></is></c>'
             .'</row>';
 
         $filledSheet = str_replace('</sheetData>', $dataRow.'</sheetData>', $originalSheet);
@@ -561,14 +578,17 @@ test('template XLSX dapat dibaca ulang oleh parser import Santri', function () {
 
         expect($rows)->toHaveCount(1)
             ->and($rows[0]['sheet'])->toBe('Data Santri')
+            ->and($rows[0]['row'])->toBe(5)
             ->and($rows[0]['nomor_induk'])->toBe('001234')
             ->and($rows[0]['nama'])->toBe('Alya Rahma')
             ->and(array_key_exists('jenis_kelamin', $rows[0]))->toBeFalse()
             ->and($rows[0]['program_studi'])->toBe('Sistem Informasi')
             ->and($rows[0]['kelompok'])->toBe('Teknologi')
-            ->and($rows[0]['periode'])->toBe('ganjil_2026')
-            ->and($rows[0]['status'])->toBe('Aktif')
-            ->and($rows[0]['email'])->toBe('alya@example.test');
+            ->and($rows[0]['periode'])->toBe('')
+            ->and($rows[0]['periode_metadata'])->toContain('GANJIL')
+            ->and($rows[0]['periode_metadata'])->toContain('2026')
+            ->and($rows[0]['status'])->toBe('')
+            ->and($rows[0]['email'])->toBe('');
     } finally {
         @unlink($templatePath);
         @unlink($filledPath);
@@ -582,7 +602,7 @@ test('proses download template tidak menghasilkan output sebelum binary XLSX', f
     $outputPath = tempnam(sys_get_temp_dir(), 'sik-template-stream-output-');
 
     file_put_contents($scriptPath, sprintf(
-        "<?php\nob_start();\nrequire %s;\n\$app = require %s;\n\$app->make(\\Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();\n\$response = \$app->make(\\App\\Http\\Controllers\\SantriController::class)->downloadImportTemplate(\$app->make(\\App\\Services\\SantriSpreadsheet::class));\n\$response->sendContent();\nfile_put_contents(%s, ob_get_clean());\n",
+        "<?php\nob_start();\nrequire %s;\n\$app = require %s;\n\$app->make(\\Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();\n\$request = \\Illuminate\\Http\\Request::create('/admin/santris/import/template?periode=ganjil_2026', 'GET');\n\$response = \$app->make(\\App\\Http\\Controllers\\SantriController::class)->downloadImportTemplate(\$request, \$app->make(\\App\\Services\\SantriSpreadsheet::class));\n\$response->sendContent();\nfile_put_contents(%s, ob_get_clean());\n",
         var_export(base_path('vendor/autoload.php'), true),
         var_export(base_path('bootstrap/app.php'), true),
         var_export($outputPath, true)
@@ -964,6 +984,144 @@ test('error messages are displayed in full without being truncated', function ()
         ->assertSee('Data wajib belum lengkap. Yang belum diisi: Nama santri.', false)
         ->assertSee('.santri-import-table .reason-list { white-space: normal;', false)
         ->assertSee('santri-import-scroll', false);
+});
+
+test('duplicate NIM inside the file reports identical and conflicting group rows separately', function () {
+    config()->set('sik.auth.require_email_verification', false);
+    Storage::fake('local');
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    $setup = createSantriImportGroup('Teknologi');
+    Kelompok::query()->create([
+        'periode_sik_id' => $setup['period']->id,
+        'instruktur_id' => $setup['instructor']->id,
+        'nama_kelompok' => 'Teknologi Dua',
+        'status' => 'Aktif',
+    ]);
+
+    $this->actingAs($admin)->post(route('santris.import.preview'), ['file' => makeSantriImportUpload([
+        ['001400', 'Nama Sama', 'Sistem Informasi', 'Teknologi', 'ganjil_2026', 'Aktif', 'pertama@example.test'],
+        ['001400', 'Nama Sama', 'Sistem Informasi', 'Teknologi', 'ganjil_2026', 'Aktif', 'kedua@example.test'],
+        ['001400', 'Nama Beda', 'Sistem Informasi', 'Teknologi Dua', 'ganjil_2026', 'Aktif', 'ketiga@example.test'],
+    ])])
+        ->assertOk()
+        ->assertSee('data identik', false)
+        ->assertSee('data berbeda', false)
+        ->assertViewHas('preview', function (array $data): bool {
+            return $data['valid'] === 1
+                && $data['duplicate'] === 2
+                && $data['rows'][0]['category'] === 'valid'
+                && str_contains(implode(' ', $data['rows'][1]['reasons']), 'data identik')
+                && str_contains(implode(' ', $data['rows'][2]['reasons']), 'data berbeda');
+        });
+
+    expect(Santri::query()->count())->toBe(0);
+});
+
+test('unknown period in the file is rejected without creating a new period', function () {
+    config()->set('sik.auth.require_email_verification', false);
+    Storage::fake('local');
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    createSantriImportGroup();
+    $periodCount = PeriodeSik::query()->count();
+
+    $this->actingAs($admin)->post(route('santris.import.preview'), ['file' => makeSantriImportUpload([
+        ['001401', 'Periode Baru', 'Sistem Informasi', 'Teknologi', 'ganjil_2099', 'Aktif', 'periode-baru@example.test'],
+    ])])
+        ->assertOk()
+        ->assertSee('Sistem tidak membuat periode baru otomatis.', false)
+        ->assertViewHas('preview', fn (array $data): bool => $data['valid'] === 0
+            && $data['invalid'] === 1
+            && $data['rows'][0]['data']['periode_sik_id'] === null);
+
+    expect(PeriodeSik::query()->count())->toBe($periodCount);
+    $this->post(route('santris.import.commit'), ['import_token' => session('santri_import_token')])->assertOk();
+    expect(Santri::query()->count())->toBe(0);
+});
+
+test('admin-selected period is used when the file has no period and no new period is created', function () {
+    config()->set('sik.auth.require_email_verification', false);
+    Storage::fake('local');
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    $setup = createSantriImportGroup('Teknologi');
+    $periodCount = PeriodeSik::query()->count();
+
+    $upload = makeSantriImportUpload([
+        ['001402', 'Tanpa Periode', 'Teknologi'],
+    ], [
+        'headers' => ['NIM', 'NAMA', 'KELOMPOK'],
+        'leading_rows' => [['DAFTAR PESERTA'], ['FAKULTAS SAINS DAN TEKNOLOGI'], []],
+    ]);
+
+    $this->actingAs($admin)->post(route('santris.import.preview'), [
+        'file' => $upload,
+        'periode_sik_id' => $setup['period']->id,
+    ])
+        ->assertOk()
+        ->assertSee('Periode import yang dipilih:')
+        ->assertViewHas('preview', fn (array $data): bool => $data['valid'] === 1
+            && $data['rows'][0]['data']['periode_sik_id'] === $setup['period']->id
+            && $data['rows'][0]['data']['periode_label'] === 'ganjil_2026');
+
+    $this->post(route('santris.import.commit'), ['import_token' => session('santri_import_token')])
+        ->assertRedirect(route('santris.index'));
+
+    expect(PeriodeSik::query()->count())->toBe($periodCount)
+        ->and(AnggotaPeriodeSik::query()->firstOrFail()->periode_sik_id)->toBe($setup['period']->id);
+});
+
+test('download template uses the selected active period as its metadata', function () {
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    $older = createSantriImportGroup()['period'];
+    $newer = PeriodeSik::query()->create([
+        'nama_periode' => 'genap_2027',
+        'tahun' => 2027,
+        'tanggal_mulai' => '2027-02-01',
+        'tanggal_selesai' => '2027-07-31',
+        'status' => 'Aktif',
+    ]);
+
+    $contents = $this->actingAs($admin)
+        ->get(route('santris.import.template', ['periode_sik_id' => $older->id]))
+        ->streamedContent();
+
+    $path = tempnam(sys_get_temp_dir(), 'sik-template-period-');
+    file_put_contents($path, $contents);
+
+    try {
+        $zip = new ZipArchive;
+        expect($zip->open($path))->toBeTrue();
+        $sheet = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+
+        expect($sheet)->toContain('SEMESTER GANJIL TAHUN AKADEMIK 2026/2027')
+            ->not->toContain('SEMESTER GENAP TAHUN AKADEMIK 2027/2028')
+            ->and($newer->nama_periode)->toBe('genap_2027');
+    } finally {
+        @unlink($path);
+    }
+});
+
+test('import is transactional and leaves no partial accounts when saving fails', function () {
+    config()->set('sik.auth.require_email_verification', false);
+    Storage::fake('local');
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    createSantriImportGroup();
+
+    $this->actingAs($admin)->post(route('santris.import.preview'), ['file' => makeSantriImportUpload([
+        ['001403', 'Gagal Simpan', 'Sistem Informasi', 'Teknologi', 'ganjil_2026', 'Aktif', 'gagal-simpan@example.test'],
+    ])])->assertOk();
+
+    Santri::creating(function (): void {
+        throw new RuntimeException('Simulasi kegagalan penyimpanan.');
+    });
+
+    $this->post(route('santris.import.commit'), ['import_token' => session('santri_import_token')])
+        ->assertRedirect(route('santris.import'))
+        ->assertSessionHas('import_failure');
+
+    expect(Santri::query()->count())->toBe(0)
+        ->and(User::query()->where('role', UserRole::Santri->value)->count())->toBe(0)
+        ->and(AnggotaPeriodeSik::query()->count())->toBe(0);
 });
 
 test('duplicate nim and group from another period show explicit rejection reasons', function () {

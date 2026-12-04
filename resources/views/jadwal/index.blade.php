@@ -30,7 +30,7 @@
                         <thead class="bg-gray-100">
                             <tr>
                                 <th class="border p-3">No</th>
-                                <th class="border p-3">Mata Pelajaran</th>
+                                <th class="border p-3">Materi</th>
                                 <th class="border p-3">Infrastruktur SIK</th>
                                 <th class="border p-3">Hari</th>
                                 <th class="border p-3">Waktu</th>

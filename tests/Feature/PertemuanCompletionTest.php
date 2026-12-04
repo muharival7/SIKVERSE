@@ -174,18 +174,25 @@ test('absensi yang diisi instruktur ikut tersinkron saat pertemuan ditandai sele
     ]);
 });
 
-test('instruktur kelompok lain tidak dapat menandai pertemuan selesai', function () {
+test('instruktur aktif dari kelompok lain dapat menandai pertemuan reguler selesai', function () {
     $fixture = createCompletionFixture();
 
     $this->actingAs($fixture['otherInstructorUser'])
         ->post(route('absensi-sik.pertemuan.selesai', $fixture['pertemuan']))
-        ->assertForbidden();
+        ->assertRedirect(route('absensi-sik.index'))
+        ->assertSessionHas('success');
 
     $this->assertDatabaseHas('pertemuan', [
         'id' => $fixture['pertemuan']->id,
-        'status' => 'Terjadwal',
+        'status' => 'Terlaksana',
     ]);
-    expect(RekapKehadiranSik::query()->count())->toBe(0);
+    $this->assertDatabaseHas('rekap_kehadiran_sik', [
+        'anggota_periode_sik_id' => $fixture['anggota']->id,
+        'kegiatan_id' => $fixture['kegiatan']->id,
+        'total_pertemuan' => 1,
+        'jumlah_hadir' => 1,
+        'status_kehadiran' => AttendanceRecapService::STATUS_MET,
+    ]);
 });
 
 test('role tanpa akses absensi ditolak saat menandai pertemuan selesai', function (UserRole $role) {

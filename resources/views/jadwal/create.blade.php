@@ -28,11 +28,11 @@
                     @csrf
 
                     <div class="mb-4">
-                        <label class="block font-medium mb-2">Mata Pelajaran</label>
+                        <label class="block font-medium mb-2">Materi</label>
                         <select name="mata_pelajaran_id"
                                 class="w-full border-gray-300 rounded-lg"
                                 required>
-                            <option value="">-- Pilih Mata Pelajaran --</option>
+                            <option value="">-- Pilih Materi --</option>
                             @foreach ($mataPelajaran as $mapel)
                                 <option value="{{ $mapel->id }}"
                                     {{ old('mata_pelajaran_id') == $mapel->id ? 'selected' : '' }}>

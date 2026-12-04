@@ -1,6 +1,6 @@
 .sik-attendance-page {
-    --attendance-maroon: #760d12;
-    --attendance-ink: #252128;
+    --attendance-maroon: var(--sik-maroon, #760d12);
+    --attendance-ink: var(--sik-ink, #252128);
     color: var(--attendance-ink);
 }
 
@@ -22,11 +22,13 @@
 
 .attendance-filter {
     display: grid;
-    grid-template-columns: minmax(210px, 1.2fr) minmax(180px, 1fr) minmax(220px, 1.15fr) auto;
-    align-items: end;
+    grid-template-columns: minmax(200px, 1.15fr) minmax(180px, .95fr) minmax(210px, 1.15fr) auto;
+    align-items: start;
     gap: 1rem;
-    padding: 1rem;
-    border-radius: 14px;
+    padding: 1.15rem;
+    border: 1px solid #ece3e3;
+    border-radius: 15px;
+    background: #fff;
 }
 
 .attendance-filter-field {
@@ -37,29 +39,32 @@
 .attendance-filter .form-control,
 .attendance-filter .form-select,
 .attendance-filter .kelompok-multiselect-toggle {
-    min-height: 42px;
-    border-color: #e8dddd;
-    border-radius: 9px;
+    min-height: 44px;
+    border-color: #e5dada;
+    border-radius: 10px;
 }
 
 .attendance-filter .form-text {
-    margin-top: .3rem;
+    min-height: 1rem;
+    margin-top: .35rem;
     color: #8a8182;
     font-size: .7rem;
+    line-height: 1.4;
 }
 
 .attendance-filter-actions {
     display: flex;
     flex-wrap: nowrap;
-    align-items: center;
+    align-items: flex-start;
     gap: .5rem;
-    min-height: 42px;
+    min-height: 44px;
+    padding-top: 1.5625rem;
 }
 
 .attendance-filter-actions .btn {
-    min-height: 42px;
+    min-height: 44px;
     padding-inline: 1rem;
-    border-radius: 9px;
+    border-radius: 10px;
     font-size: .86rem;
     font-weight: 700;
 }
@@ -75,14 +80,16 @@
     background: #5e090d;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1240px) {
     .attendance-filter {
-        grid-template-columns: minmax(200px, 1.2fr) minmax(180px, 1fr) minmax(210px, 1.1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .attendance-filter-actions {
         grid-column: 1 / -1;
         justify-content: flex-end;
+        min-height: 0;
+        padding-top: 0;
     }
 }
 
@@ -189,7 +196,7 @@
 }
 
 @media (max-width: 760px) {
-    .sik-attendance-page { padding-inline: .8rem !important; }
+    .sik-attendance-page { padding-inline: .8rem; }
     .attendance-manual > summary { align-items: flex-start; }
     .attendance-summary-note { display: none; }
 }

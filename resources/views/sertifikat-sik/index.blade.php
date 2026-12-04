@@ -5,9 +5,9 @@
 
     <header class="sertifikat-page-header">
         <div>
-            <span class="sertifikat-eyebrow">SIKVERSE · SERTIFIKAT KELULUSAN</span>
-            <h1 class="page-title">Sertifikat SIK</h1>
-            <p>Kelola berkas sertifikat untuk peserta dengan keputusan Admin terbaru Lulus.</p>
+            <span class="sertifikat-eyebrow">SIKVERSE · PENGELOLAAN SERTIFIKAT</span>
+            <h1 class="page-title">Sertifikat Kelulusan SIK</h1>
+            <p>Kelola data dan penerbitan sertifikat bagi santri yang telah memenuhi ketentuan kelulusan program SIK.</p>
         </div>
 
         <a class="btn btn-primary" href="{{ route('sertifikat-sik.create') }}">

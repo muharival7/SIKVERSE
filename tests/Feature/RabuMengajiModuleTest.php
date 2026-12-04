@@ -559,17 +559,23 @@ test('absensi ganda tidak dibuat dan status lama tidak ditimpa', function () {
     ]);
 });
 
-test('instruktur aktif ditolak membuka input kehadiran rabu mengaji lintas kelompok', function () {
+test('instruktur aktif dapat membaca data rabu mengaji tetapi input dibatasi ke instruktur pengganti yang ditugaskan', function () {
     $fixture = createRabuModuleFixture();
     $pertemuan = createRabuModulePertemuan($fixture);
+    $pertemuan->update(['instruktur_pengganti_id' => $fixture['instruktur']->id]);
 
-    $this->actingAs($fixture['instrukturUser'])
-        ->get(route('rabu-mengaji.input', $pertemuan))
-        ->assertForbidden();
+    $this->actingAs($fixture['instrukturSainsUser'])
+        ->get(route('rabu-mengaji.index'))
+        ->assertOk()
+        ->assertSee('Rabu Mengaji');
 
     $this->actingAs($fixture['instrukturSainsUser'])
         ->get(route('rabu-mengaji.input', $pertemuan))
         ->assertForbidden();
+
+    $this->actingAs($fixture['instrukturUser'])
+        ->get(route('rabu-mengaji.input', $pertemuan))
+        ->assertOk();
 });
 
 test('instruktur tidak aktif ditolak membuka input kehadiran rabu mengaji', function () {

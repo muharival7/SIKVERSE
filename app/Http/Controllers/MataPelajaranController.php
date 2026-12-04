@@ -33,7 +33,7 @@ class MataPelajaranController extends Controller
 
         return redirect()
             ->route('mata-pelajaran.index')
-            ->with('success', 'Mata pelajaran berhasil ditambahkan.');
+            ->with('success', 'Materi berhasil ditambahkan.');
     }
 
     public function show(MataPelajaran $mataPelajaran)
@@ -65,7 +65,7 @@ class MataPelajaranController extends Controller
 
         return redirect()
             ->route('mata-pelajaran.index')
-            ->with('success', 'Mata pelajaran berhasil diperbarui.');
+            ->with('success', 'Materi berhasil diperbarui.');
     }
 
     public function destroy(MataPelajaran $mataPelajaran)
@@ -73,7 +73,7 @@ class MataPelajaranController extends Controller
         if ($mataPelajaran->jadwal()->exists() || $mataPelajaran->nilai()->exists()) {
             return back()->with(
                 'error',
-                'Mata pelajaran tidak dapat dihapus karena masih digunakan oleh jadwal atau nilai.'
+                'Materi tidak dapat dihapus karena masih digunakan oleh jadwal atau nilai.'
             );
         }
 
@@ -81,6 +81,6 @@ class MataPelajaranController extends Controller
 
         return redirect()
             ->route('mata-pelajaran.index')
-            ->with('success', 'Mata pelajaran berhasil dihapus.');
+            ->with('success', 'Materi berhasil dihapus.');
     }
 }

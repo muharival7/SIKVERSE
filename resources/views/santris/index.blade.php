@@ -61,7 +61,7 @@
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
             <form class="row g-3 align-items-end" method="GET" action="{{ route('santris.index') }}">
-                <div class="col-12 col-lg-4"><label for="santri-search" class="form-label">Cari santri</label><input id="santri-search" type="search" name="search" value="{{ $filters['search'] ?? '' }}" class="form-control" placeholder="NIM, nama, atau email"></div>
+                <div class="col-12 col-lg-4"><label for="santri-search" class="form-label">Cari santri</label><input id="santri-search" type="search" name="search" value="{{ $filters['search'] ?? '' }}" class="form-control" placeholder="NIM atau nama santri"></div>
                 <div class="col-6 col-lg-2"><label for="santri-status" class="form-label">Status</label><select id="santri-status" name="status" class="form-select"><option value="">Semua</option><option value="Aktif" @selected(($filters['status'] ?? '') === 'Aktif')>Aktif</option><option value="Tidak Aktif" @selected(($filters['status'] ?? '') === 'Tidak Aktif')>Tidak Aktif</option></select></div>
                 <div class="col-6 col-lg-3"><label for="santri-period" class="form-label">Periode</label><select id="santri-period" name="periode_sik_id" class="form-select"><option value="">Semua periode</option>@foreach ($periodes as $periode)<option value="{{ $periode->id }}" @selected((string) ($filters['periode_sik_id'] ?? '') === (string) $periode->id)>{{ $periode->nama_periode }}</option>@endforeach</select></div>
                 <div class="col-8 col-lg-2"><label for="santri-group" class="form-label">Kelompok</label><select id="santri-group" name="kelompok_id" class="form-select"><option value="">Semua kelompok</option>@foreach ($kelompoks as $kelompok)<option value="{{ $kelompok->id }}" data-periode="{{ $kelompok->periode_sik_id }}" @selected((string) ($filters['kelompok_id'] ?? '') === (string) $kelompok->id)>{{ $kelompok->nama_kelompok }} · {{ $kelompok->periode?->nama_periode }}</option>@endforeach</select></div>
@@ -75,7 +75,7 @@
         <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center gap-2"><h2 class="h5 fw-bold mb-0">Daftar Santri</h2><span class="small text-muted">{{ number_format($santris->total()) }} data</span></div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead style="background:#fbf4f3;color:#760d12"><tr><th>No</th><th>Nomor Induk</th><th>Nama Santri</th><th>Program Studi</th><th>Kelompok</th><th>Periode</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
+                <thead style="background:#fbf4f3;color:#760d12"><tr><th>No</th><th>NIM</th><th>Nama Santri</th><th>Program Studi</th><th>Kelompok</th><th>Periode</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
                 <tbody>
                     @forelse ($santris as $santri)
                         @php

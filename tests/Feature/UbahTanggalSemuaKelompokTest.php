@@ -205,7 +205,7 @@ test('instruktur A melihat tombol Ubah Tanggal untuk pertemuan kelompok A', func
     $fixture = createUbahTanggalSemuaFixture();
 
     $this->actingAs($fixture['userA'])
-        ->get(route('absensi-sik.index'))
+        ->get(route('absensi-sik.detail', $fixture['anggotaA']->id))
         ->assertOk()
         ->assertSee('Ubah Tanggal Pertemuan')
         ->assertSee(route('absensi-sik.pertemuan.ubah-tanggal', $fixture['pertemuanA']), false)
@@ -216,7 +216,7 @@ test('instruktur A melihat tombol Ubah Tanggal untuk pertemuan kelompok B', func
     $fixture = createUbahTanggalSemuaFixture();
 
     $this->actingAs($fixture['userA'])
-        ->get(route('absensi-sik.index'))
+        ->get(route('absensi-sik.detail', $fixture['anggotaB']->id))
         ->assertOk()
         ->assertSee(route('absensi-sik.pertemuan.ubah-tanggal', $fixture['pertemuanB1']), false)
         ->assertSee($fixture['groupB']->nama_kelompok);
@@ -384,25 +384,33 @@ test('santri dan ka lab mutu tetap tidak dapat mengubah tanggal', function (User
     'ka lab mutu' => [UserRole::KaLabMutu],
 ]);
 
-test('tandai selesai tetap hanya untuk penanggung jawab atau pengganti', function () {
+test('instruktur aktif lain, penanggung jawab, dan pengganti dapat menandai pertemuan reguler selesai', function () {
     $fixture = createUbahTanggalSemuaFixture();
 
     $this->actingAs($fixture['userA'])
         ->post(route('absensi-sik.pertemuan.selesai', $fixture['pertemuanB1']))
-        ->assertForbidden();
-
-    $this->actingAs($fixture['userB'])
-        ->post(route('absensi-sik.pertemuan.selesai', $fixture['pertemuanB1']))
-        ->assertRedirect(route('absensi-sik.index'));
+        ->assertRedirect(route('absensi-sik.index'))
+        ->assertSessionHas('success');
 
     $this->assertDatabaseHas('pertemuan', [
         'id' => $fixture['pertemuanB1']->id,
         'status' => 'Terlaksana',
     ]);
 
+    $this->actingAs($fixture['userB'])
+        ->post(route('absensi-sik.pertemuan.selesai', $fixture['pertemuanB2']))
+        ->assertRedirect(route('absensi-sik.index'))
+        ->assertSessionHas('success');
+
+    $this->assertDatabaseHas('pertemuan', [
+        'id' => $fixture['pertemuanB2']->id,
+        'status' => 'Terlaksana',
+    ]);
+
     $this->actingAs($fixture['userA'])
         ->post(route('absensi-sik.pertemuan.selesai', $fixture['pertemuanB3']))
-        ->assertRedirect(route('absensi-sik.index'));
+        ->assertRedirect(route('absensi-sik.index'))
+        ->assertSessionHas('success');
 
     $this->assertDatabaseHas('pertemuan', [
         'id' => $fixture['pertemuanB3']->id,

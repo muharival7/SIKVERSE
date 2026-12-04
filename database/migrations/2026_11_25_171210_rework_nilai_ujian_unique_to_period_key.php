@@ -162,12 +162,24 @@ return new class extends Migration
             throw new RuntimeException('Migration dihentikan: kolom '.$name.' tidak ditemukan setelah pemeriksaan.');
         }
 
-        if (! in_array($column['type'], $definition['types'], true) || ! $column['nullable'] || ! $column['generated']) {
+        $acceptedTypes = $definition['types'];
+
+        if ($this->driver() === 'sqlite' && $definition['kind'] === 'id') {
+            $acceptedTypes[] = 'integer';
+        }
+
+        if (! in_array($column['type'], $acceptedTypes, true) || ! $column['nullable'] || ! $column['generated']) {
             throw new RuntimeException(
                 'Migration dihentikan: kolom '.$name.' sudah ada tetapi tidak sesuai (type='.$column['type']
                 .', nullable='.($column['nullable'] ? 'yes' : 'no')
                 .', generated='.($column['generated'] ? 'yes' : 'no').'). Kondisi parsial perlu audit manual.'
             );
+        }
+
+        if ($this->driver() === 'sqlite') {
+            $this->assertSqliteGeneratedExpression($name, $definition['expression']);
+
+            return;
         }
 
         $actualExpression = $column['expression'] === null ? '' : $this->normalizeExpression($column['expression']);
@@ -178,6 +190,30 @@ return new class extends Migration
                 'Migration dihentikan: ekspresi generated column '.$name.' tidak sesuai. Kondisi parsial perlu audit manual.'
             );
         }
+    }
+
+    private function assertSqliteGeneratedExpression(string $name, string $expectedExpression): void
+    {
+        $row = DB::selectOne("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", [self::TABLE]);
+        $sql = $this->normalizeExpression((string) ($row?->sql ?? ''));
+        $column = $this->normalizeExpression($name);
+        $expected = $this->normalizeExpression($expectedExpression);
+
+        foreach (explode(',', $sql) as $definition) {
+            if (! str_contains($definition, $column)) {
+                continue;
+            }
+
+            if (str_contains($definition, $expected)) {
+                return;
+            }
+
+            break;
+        }
+
+        throw new RuntimeException(
+            'Migration dihentikan: ekspresi generated column '.$name.' tidak sesuai. Kondisi parsial perlu audit manual.'
+        );
     }
 
     private function assertExamGeneratedColumns(): void
@@ -252,12 +288,23 @@ return new class extends Migration
             }
 
             $definition = $this->columnDefinition($name);
+            $acceptedTypes = $expectedDefinitions[$name]['types'];
 
-            if ($definition === null || ! $definition['nullable'] || ! $definition['generated'] || ! in_array($definition['type'], $expectedDefinitions[$name]['types'], true)) {
+            if ($this->driver() === 'sqlite' && str_ends_with($name, '_id')) {
+                $acceptedTypes[] = 'integer';
+            }
+
+            if ($definition === null || ! $definition['nullable'] || ! $definition['generated'] || ! in_array($definition['type'], $acceptedTypes, true)) {
                 throw new RuntimeException(
                     'Migration dihentikan: kondisi unique harian tidak dapat dibuktikan aman karena kolom '.$name
                     .' tidak sesuai definisi generated yang diharapkan. Unique harian harus dipertahankan; perlu audit manual.'
                 );
+            }
+
+            if ($this->driver() === 'sqlite') {
+                $this->assertSqliteGeneratedExpression($name, $expectedDefinitions[$name]['expression']);
+
+                continue;
             }
 
             $actualExpression = $definition['expression'] === null ? '' : $this->normalizeExpression($definition['expression']);
@@ -349,12 +396,14 @@ return new class extends Migration
             ];
         }
 
-        foreach (DB::select("PRAGMA table_info('".self::TABLE."')") as $row) {
+        // PRAGMA table_info tidak memuat generated column; table_xinfo
+        // menampilkannya dengan hidden 2 (virtual) atau 3 (stored).
+        foreach (DB::select("PRAGMA table_xinfo('".self::TABLE."')") as $row) {
             if ($row->name === $name) {
                 return [
                     'type' => strtolower((string) $row->type),
                     'nullable' => (int) $row->notnull === 0,
-                    'generated' => false,
+                    'generated' => in_array((int) $row->hidden, [2, 3], true),
                     'expression' => null,
                 ];
             }

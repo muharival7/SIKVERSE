@@ -13,6 +13,8 @@ return new class extends Migration
 
     private const DAILY_UNIQUE_INDEX = 'nilai_harian_santri_mapel_semester_tahun_unique';
 
+    private const INTERMEDIATE_DAILY_UNIQUE_INDEX = 'nilai_harian_duplicate_unique';
+
     private const EXAM_UNIQUE_INDEX = 'nilai_ujian_santri_kegiatan_unique';
 
     private const SANTRI_FK = 'nilai_santri_id_foreign';
@@ -53,6 +55,7 @@ return new class extends Migration
         $this->ensureIndex(self::DAILY_UNIQUE_INDEX, self::DAILY_COLUMNS, true, 'Unique nilai harian');
         $this->ensureIndex(self::EXAM_UNIQUE_INDEX, self::EXAM_COLUMNS, true, 'Unique nilai ujian');
 
+        $this->dropIntermediateDailyIndex();
         $this->dropLegacyUniqueIndex();
     }
 
@@ -92,11 +95,12 @@ return new class extends Migration
 
         $legacyExists = $this->indexDefinition(self::LEGACY_UNIQUE_INDEX) !== null;
         $dailyExists = $this->indexDefinition(self::DAILY_UNIQUE_INDEX) !== null;
+        $intermediateDailyExists = $this->indexDefinition(self::INTERMEDIATE_DAILY_UNIQUE_INDEX) !== null;
         $examExists = $this->indexDefinition(self::EXAM_UNIQUE_INDEX) !== null;
 
-        if (! $legacyExists && (! $dailyExists || ! $examExists)) {
+        if (! $legacyExists && ((! $dailyExists && ! $intermediateDailyExists) || ! $examExists)) {
             throw new RuntimeException(
-                'Migration dihentikan: index lama tidak ditemukan dan kedua index baru belum lengkap. Kondisi partial tidak dikenali.'
+                'Migration dihentikan: index lama tidak ditemukan dan index baru belum lengkap. Kondisi partial tidak dikenali.'
             );
         }
     }
@@ -372,6 +376,25 @@ return new class extends Migration
         }
     }
 
+    private function dropIntermediateDailyIndex(): void
+    {
+        if ($this->indexDefinition(self::INTERMEDIATE_DAILY_UNIQUE_INDEX) === null) {
+            return;
+        }
+
+        $this->assertIndex(
+            self::INTERMEDIATE_DAILY_UNIQUE_INDEX,
+            ['harian_duplicate_key'],
+            true,
+            'Index harian sementara'
+        );
+        $this->assertIndex(self::DAILY_UNIQUE_INDEX, self::DAILY_COLUMNS, true, 'Unique nilai harian');
+
+        Schema::table('nilai', function (Blueprint $table): void {
+            $table->dropUnique(self::INTERMEDIATE_DAILY_UNIQUE_INDEX);
+        });
+    }
+
     private function dropLegacyUniqueIndex(): void
     {
         if ($this->indexDefinition(self::LEGACY_UNIQUE_INDEX) === null) {
@@ -435,12 +458,14 @@ return new class extends Migration
             ];
         }
 
-        foreach (DB::select("PRAGMA table_info('nilai')") as $row) {
+        // PRAGMA table_info tidak memuat generated column; table_xinfo
+        // menampilkannya dengan hidden 2 (virtual) atau 3 (stored).
+        foreach (DB::select("PRAGMA table_xinfo('nilai')") as $row) {
             if ($row->name === $name) {
                 return [
                     'type' => strtolower($row->type),
                     'nullable' => (int) $row->notnull === 0,
-                    'generated' => false,
+                    'generated' => in_array((int) $row->hidden, [2, 3], true),
                     'expression' => null,
                 ];
             }

@@ -8,8 +8,8 @@ use App\Models\AbsensiSik;
 use App\Models\BuktiKetidakhadiran;
 use App\Models\InfrastrukturSik;
 use App\Models\RiwayatAbsensi;
+use App\Models\RiwayatPerubahanAbsensi;
 use App\Models\User;
-use App\Services\AttendanceRecapService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +22,7 @@ use Illuminate\View\View;
 
 class UserManagementController extends Controller
 {
-    public function __construct(private readonly AttendanceRecapService $attendanceRecapService) {}
+    private const CODE_GENERATION_ATTEMPTS = 5;
 
     public function index(Request $request): View
     {
@@ -32,7 +32,7 @@ class UserManagementController extends Controller
         ]);
 
         $userQuery = User::query()
-            ->with(['infrastrukturSik.kelompok.anggota.rekapKehadiran'])
+            ->with('infrastrukturSik.kelompok')
             ->where('role', UserRole::InfrastrukturSik->value);
 
         if (filled($filters['search'] ?? null)) {
@@ -42,7 +42,6 @@ class UserManagementController extends Controller
                     ->orWhere('email', 'like', "%{$search}%")
                     ->orWhereHas('infrastrukturSik', function ($profileQuery) use ($search): void {
                         $profileQuery->where('nip', 'like', "%{$search}%")
-                            ->orWhere('program_studi', 'like', "%{$search}%")
                             ->orWhereHas('kelompok', fn ($groupQuery) => $groupQuery->where('nama_kelompok', 'like', "%{$search}%"));
                     });
             });
@@ -63,30 +62,20 @@ class UserManagementController extends Controller
                     ->values()
                     ->all() ?? [];
 
-                $recaps = $user->infrastrukturSik?->kelompok
-                    ->flatMap(fn ($group) => $group->anggota->flatMap->rekapKehadiran)
-                    ?? collect();
-
-                $this->attendanceRecapService->prepareDisplay($recaps);
-                $recapsTersedia = $recaps->filter(fn ($recap): bool => (bool) $recap->tersedia);
-
                 $user->setAttribute('dosen_kelompok', $kelompokNames);
-                $user->setAttribute('recap_count', $recaps->count());
-                $user->setAttribute('average_present', $recapsTersedia->isNotEmpty()
-                    ? round((float) $recapsTersedia->avg('jumlah_hadir'))
-                    : null);
-                $user->setAttribute('recap_meeting_count', $recapsTersedia->isNotEmpty()
-                    ? round((float) $recapsTersedia->avg('total_pertemuan'))
-                    : 0);
-                $user->setAttribute('average_percentage', $this->attendanceRecapService->averagePercentage($recaps));
 
                 return $user;
             });
 
-        $totalDosen = InfrastrukturSik::query()->count();
-        $dosenAktif = InfrastrukturSik::query()->where('status', 'Aktif')->count();
-
+        $totalDosen = User::query()
+            ->where('role', UserRole::InfrastrukturSik->value)
+            ->count();
+        $dosenAktif = User::query()
+            ->where('role', UserRole::InfrastrukturSik->value)
+            ->whereHas('infrastrukturSik', fn ($query) => $query->where('status', 'Aktif'))
+            ->count();
         $absensiDosenAvailable = Schema::hasTable('absensi_dosen');
+
         $profileIds = $users->getCollection()
             ->map(fn (User $user): ?int => $user->infrastrukturSik?->id)
             ->filter()
@@ -121,38 +110,72 @@ class UserManagementController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->normalizeEmailInput($request);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email'],
-            'nip' => ['required', 'string', 'max:50', 'regex:/^[0-9]+$/', 'unique:infrastruktur_siks,nip'],
-            'program_studi' => ['required', 'string', 'max:255'],
+            'email' => $this->emailValidationRules(),
         ], [
-            'nip.regex' => 'NIP hanya boleh berisi angka 0-9.',
-            'nip.unique' => 'NIP sudah terdaftar.',
+            'name.required' => 'Nama lengkap wajib diisi.',
+            'name.max' => 'Nama lengkap tidak boleh lebih dari 255 karakter.',
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
         ]);
 
         $temporaryPassword = Str::random(14);
-        $user = DB::transaction(function () use ($validated, $temporaryPassword): User {
-            $user = new User;
-            $user->name = $validated['name'];
-            $user->email = $validated['email'];
-            $user->email_verified_at = config('sik.auth.require_email_verification') ? null : now();
-            $user->password = $temporaryPassword;
-            $user->must_change_password = true;
-            $user->role = UserRole::InfrastrukturSik;
-            $user->save();
+        $user = null;
 
-            $this->syncRoleProfile($user, 'Aktif', $validated);
+        for ($attempt = 1; $attempt <= self::CODE_GENERATION_ATTEMPTS; $attempt++) {
+            try {
+                $user = DB::transaction(function () use ($validated, $temporaryPassword): User {
+                    $kode = $this->nextInstructorCode();
 
-            return $user;
-        });
+                    $user = new User;
+                    $user->name = $validated['name'];
+                    $user->email = $validated['email'];
+                    $user->email_verified_at = config('sik.auth.require_email_verification') ? null : now();
+                    $user->password = $temporaryPassword;
+                    $user->must_change_password = true;
+                    $user->role = UserRole::InfrastrukturSik;
+                    $user->save();
 
-        if (! $user->hasVerifiedEmail()) {
-            $user->sendEmailVerificationNotification();
+                    $this->syncRoleProfile($user, 'Aktif', ['nip' => $kode]);
+
+                    return $user;
+                });
+
+                break;
+            } catch (QueryException $exception) {
+                if ($this->isDuplicateEmailViolation($exception)) {
+                    return back()->withInput()->withErrors([
+                        'email' => 'Email sudah terdaftar pada akun lain.',
+                    ]);
+                }
+
+                if (! $this->isRetryableInstructorCodeException($exception)) {
+                    throw $exception;
+                }
+
+                if ($attempt === self::CODE_GENERATION_ATTEMPTS) {
+                    return back()->withInput()->withErrors([
+                        'name' => 'Kode instruktur gagal dibuat karena proses penyimpanan sedang sibuk. Silakan coba lagi.',
+                    ]);
+                }
+
+                usleep(50_000 * $attempt);
+            }
         }
 
+        if (! $user instanceof User) {
+            return back()->withInput()->withErrors([
+                'name' => 'Akun instruktur gagal dibuat. Silakan coba lagi.',
+            ]);
+        }
+
+        $this->sendEmailVerificationIfNeeded($user);
+
         return redirect()->route('users.index')
-            ->with('success', 'Data dosen berhasil dibuat. Sampaikan kredensial sementara ini kepada pemilik akun.')
+            ->with('success', 'Data instruktur berhasil dibuat. Sampaikan kredensial sementara ini kepada pemilik akun.')
             ->with('account_created', [
                 'name' => $user->name,
                 'email' => $user->email,
@@ -174,64 +197,53 @@ class UserManagementController extends Controller
     {
         abort_unless($user->resolvedRole() === UserRole::InfrastrukturSik, 404);
 
+        $this->normalizeEmailInput($request);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => [
-                'required',
-                'string',
-                'lowercase',
-                'email',
-                'max:255',
-                Rule::unique('users', 'email')->ignore($user->id),
-            ],
-            'nip' => [
-                'nullable',
-                'string',
-                'max:50',
-                function (string $attribute, mixed $value, $fail) use ($user): void {
-                    if ($value === null || $value === '') {
-                        return;
-                    }
-
-                    if ((string) $value === (string) $user->infrastrukturSik?->nip) {
-                        return;
-                    }
-
-                    if (preg_match('/^[0-9]+$/', (string) $value) !== 1) {
-                        $fail('NIP hanya boleh berisi angka 0-9.');
-                    }
-                },
-                Rule::unique('infrastruktur_siks', 'nip')->ignore($user->infrastrukturSik?->id),
-            ],
-            'program_studi' => ['nullable', 'string', 'max:255'],
+            'email' => $this->emailValidationRules($user),
             'password' => ['nullable', 'confirmed', Password::min(8)],
             'status' => ['nullable', Rule::in(['Aktif', 'Tidak Aktif'])],
         ], [
-            'nip.unique' => 'NIP sudah terdaftar.',
+            'name.required' => 'Nama lengkap wajib diisi.',
+            'name.max' => 'Nama lengkap tidak boleh lebih dari 255 karakter.',
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
+            'password.min' => 'Password baru minimal 8 karakter.',
+            'status.in' => 'Status instruktur tidak valid.',
         ]);
 
         $emailChanged = $user->email !== $validated['email'];
 
-        DB::transaction(function () use ($user, $validated, $emailChanged): void {
-            $user->name = $validated['name'];
-            $user->email = $validated['email'];
+        try {
+            DB::transaction(function () use ($user, $validated, $emailChanged): void {
+                $user->name = $validated['name'];
+                $user->email = $validated['email'];
 
-            if ($emailChanged) {
-                $user->email_verified_at = config('sik.auth.require_email_verification') ? null : now();
+                if ($emailChanged) {
+                    $user->email_verified_at = config('sik.auth.require_email_verification') ? null : now();
+                }
+
+                if (filled($validated['password'] ?? null)) {
+                    $user->password = $validated['password'];
+                    $user->must_change_password = true;
+                }
+
+                $user->save();
+                $this->syncRoleProfile($user, $validated['status'] ?? null);
+            });
+        } catch (QueryException $exception) {
+            if ($this->isDuplicateEmailViolation($exception)) {
+                return back()->withInput()->withErrors([
+                    'email' => 'Email sudah terdaftar pada akun lain.',
+                ]);
             }
 
-            if (filled($validated['password'] ?? null)) {
-                $user->password = $validated['password'];
-                $user->must_change_password = true;
-            }
-
-            $user->save();
-            $this->syncRoleProfile($user, $validated['status'] ?? null, $validated);
-        });
-
-        if (! $user->hasVerifiedEmail()) {
-            $user->sendEmailVerificationNotification();
+            throw $exception;
         }
+
+        $this->sendEmailVerificationIfNeeded($user);
 
         return redirect()->route('users.index')
             ->with('success', 'Data akun berhasil diperbarui.');
@@ -254,6 +266,13 @@ class UserManagementController extends Controller
             );
         }
 
+        if ($instruktur instanceof InfrastrukturSik && str_starts_with((string) $instruktur->nip, 'INS-')) {
+            return back()->with(
+                'error',
+                'Instruktur dengan kode instruktur tidak dapat dihapus agar kode tidak digunakan ulang; nonaktifkan statusnya sebagai gantinya.'
+            );
+        }
+
         try {
             $user->delete();
         } catch (QueryException) {
@@ -261,6 +280,54 @@ class UserManagementController extends Controller
         }
 
         return redirect()->route('users.index')->with('success', 'Akun berhasil dihapus.');
+    }
+
+    /**
+     * Menyeragamkan email sebelum validasi agar kapitalisasi dan spasi tidak
+     * memengaruhi format, keunikan, maupun nilai yang disimpan.
+     */
+    private function normalizeEmailInput(Request $request): void
+    {
+        $email = $request->input('email');
+
+        if (is_string($email)) {
+            $request->merge(['email' => Str::lower(trim($email))]);
+        }
+    }
+
+    /**
+     * Aturan email dengan pemeriksaan keunikan yang tidak membedakan
+     * kapitalisasi, termasuk terhadap data lama yang tersimpan campur huruf.
+     *
+     * @return array<int, mixed>
+     */
+    private function emailValidationRules(?User $user = null): array
+    {
+        $ignoreUserId = $user?->getKey();
+
+        return [
+            'required',
+            'string',
+            'email',
+            'max:255',
+            function (string $attribute, mixed $value, \Closure $fail) use ($ignoreUserId): void {
+                if (! is_string($value) || $value === '') {
+                    return;
+                }
+
+                $exists = User::query()
+                    ->whereRaw('LOWER(email) = ?', [Str::lower($value)])
+                    ->when(
+                        $ignoreUserId !== null,
+                        fn ($query) => $query->where('id', '!=', $ignoreUserId)
+                    )
+                    ->exists();
+
+                if ($exists) {
+                    $fail('Email sudah terdaftar pada akun lain.');
+                }
+            },
+        ];
     }
 
     /** @param array<string, mixed> $details */
@@ -297,14 +364,100 @@ class UserManagementController extends Controller
         return $data;
     }
 
+    /**
+     * Membuat kode instruktur berikutnya dari kode berformat INS-#### yang
+     * sudah tersimpan. Kode lama yang tidak mengikuti format tersebut tidak
+     * diubah dan tidak dihitung sebagai urutan baru.
+     */
+    private function nextInstructorCode(): string
+    {
+        $highestSequence = InfrastrukturSik::query()
+            ->where('nip', 'like', 'INS-%')
+            ->lockForUpdate()
+            ->pluck('nip')
+            ->reduce(function (int $carry, string $code): int {
+                if (preg_match('/^INS-(\d+)$/', $code, $matches) === 1) {
+                    return max($carry, (int) $matches[1]);
+                }
+
+                return $carry;
+            }, 0);
+
+        return 'INS-'.str_pad((string) ($highestSequence + 1), 4, '0', STR_PAD_LEFT);
+    }
+
+    private function isDuplicateInstructorCodeViolation(QueryException $exception): bool
+    {
+        $message = strtolower($exception->getMessage());
+
+        // SQLite: "UNIQUE constraint failed: infrastruktur_siks.nip".
+        // MySQL/MariaDB menyebut nama index pada pesan duplicate entry.
+        return str_contains($message, 'infrastruktur_siks.nip')
+            || str_contains($message, 'infrastruktur_siks_nip_unique')
+            || str_contains($message, "for key 'nip'");
+    }
+
+    private function isDuplicateEmailViolation(QueryException $exception): bool
+    {
+        $message = strtolower($exception->getMessage());
+
+        // Jangan memakai isi nilai (mis. email berisi "nip") untuk menebak
+        // kolom; gunakan nama tabel/index agar klasifikasi tetap tepat.
+        return str_contains($message, 'users.email')
+            || str_contains($message, 'users_email_unique')
+            || str_contains($message, "for key 'email'");
+    }
+
+    private function isRetryableInstructorCodeException(QueryException $exception): bool
+    {
+        return $this->isDuplicateInstructorCodeViolation($exception)
+            || $this->isDeadlockOrLockTimeoutViolation($exception);
+    }
+
+    private function isDeadlockOrLockTimeoutViolation(QueryException $exception): bool
+    {
+        $sqlState = (string) ($exception->errorInfo[0] ?? '');
+        $driverCode = $exception->errorInfo[1] ?? null;
+
+        if (in_array($sqlState, ['40001', '40P01'], true)) {
+            return true;
+        }
+
+        // MySQL/MariaDB: 1213 = deadlock, 1205 = lock wait timeout.
+        return in_array($driverCode, [1205, 1213], true);
+    }
+
+    private function sendEmailVerificationIfNeeded(User $user): void
+    {
+        if ($user->hasVerifiedEmail()) {
+            return;
+        }
+
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+    }
+
     private function hasOperationalData(InfrastrukturSik $instruktur): bool
     {
+        $hasAbsensiDosen = Schema::hasTable('absensi_dosen')
+            && ($instruktur->absensiDosen()->exists()
+                || AbsensiDosen::where('dicatat_oleh', $instruktur->user_id)->exists());
+
+        $hasRiwayatPerubahanAbsensi = Schema::hasTable('riwayat_perubahan_absensi')
+            && (RiwayatPerubahanAbsensi::where('instruktur_id', $instruktur->id)->exists()
+                || RiwayatPerubahanAbsensi::where('actor_user_id', $instruktur->user_id)->exists());
+
         return $instruktur->jadwal()->exists()
             || $instruktur->nilai()->exists()
             || $instruktur->kelompok()->exists()
             || $instruktur->pertemuanPengganti()->exists()
+            || $hasAbsensiDosen
             || AbsensiSik::where('dicatat_oleh', $instruktur->id)->exists()
             || RiwayatAbsensi::where('instruktur_id', $instruktur->id)->exists()
+            || $hasRiwayatPerubahanAbsensi
             || BuktiKetidakhadiran::where('diperiksa_oleh', $instruktur->id)->exists();
     }
 }

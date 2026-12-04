@@ -206,6 +206,23 @@ function absensiAksesPayload(array $fixture, AnggotaPeriodeSik $anggota, Pertemu
     ], $overrides);
 }
 
+/** @param array<string, mixed> $fixture */
+function createAbsensiAksesPertemuan(array $fixture, Kelompok $group, int $ke, string $status): Pertemuan
+{
+    $kegiatan = Kegiatan::query()
+        ->where('kelompok_id', $group->id)
+        ->where('periode_sik_id', $group->periode_sik_id)
+        ->firstOrFail();
+
+    return Pertemuan::query()->create([
+        'kegiatan_id' => $kegiatan->id,
+        'pertemuan_ke' => $ke,
+        'tanggal' => '2026-11-20',
+        'status' => $status,
+        'kelompok_host_id' => $group->id,
+    ]);
+}
+
 test('instruktur A dapat melihat kelompoknya pada dropdown absensi', function () {
     $fixture = createAbsensiAksesFixture();
 
@@ -273,9 +290,9 @@ test('instruktur dapat memilih beberapa kelompok secara bersamaan', function () 
         ]))
         ->assertOk()
         ->assertViewHas('selectedGroupIds', [$fixture['groupA']->id, $fixture['groupB']->id])
-        ->assertViewHas('absensi', function ($paginator) use ($fixture): bool {
+        ->assertViewHas('daftarKehadiran', function ($paginator) use ($fixture): bool {
             return $paginator->getCollection()->pluck('id')->sort()->values()->all()
-                === collect([$fixture['absensiA']->id, $fixture['absensiB']->id])->sort()->values()->all();
+                === collect([$fixture['anggotaA']->id, $fixture['anggotaB']->id])->sort()->values()->all();
         })
         ->assertViewHas('pertemuan', function ($meetings) use ($fixture): bool {
             $ids = $meetings->pluck('id');
@@ -299,9 +316,9 @@ test('filter periode memisahkan kelompok dari periode berbeda', function () {
             return $ids->contains($fixture['groupA']->id)
                 && ! $ids->contains($fixture['groupLama']->id);
         })
-        ->assertViewHas('absensi', fn ($paginator) => ! $paginator->getCollection()
+        ->assertViewHas('daftarKehadiran', fn ($paginator) => ! $paginator->getCollection()
             ->pluck('id')
-            ->contains($fixture['absensiLama']->id));
+            ->contains($fixture['anggotaLama']->id));
 
     $this->get(route('absensi-sik.index', ['periode_sik_id' => $fixture['periodeLama']->id]))
         ->assertOk()
@@ -309,9 +326,9 @@ test('filter periode memisahkan kelompok dari periode berbeda', function () {
         ->assertViewHas('kelompoks', function ($groups) use ($fixture): bool {
             return $groups->pluck('id')->all() === [$fixture['groupLama']->id];
         })
-        ->assertViewHas('absensi', fn ($paginator) => $paginator->getCollection()
+        ->assertViewHas('daftarKehadiran', fn ($paginator) => $paginator->getCollection()
             ->pluck('id')
-            ->all() === [$fixture['absensiLama']->id]);
+            ->all() === [$fixture['anggotaLama']->id]);
 });
 
 test('kelompok nonaktif tidak dapat dipakai untuk absensi baru', function () {
@@ -451,5 +468,58 @@ test('admin tetap dapat menyimpan absensi', function () {
         'anggota_periode_sik_id' => $fixture['anggotaB']->id,
         'pertemuan_id' => $fixture['pertemuanB2']->id,
         'dicatat_oleh' => null,
+    ]);
+});
+
+test('instruktur aktif dapat menandai pertemuan reguler kelompok lain menjadi terlaksana', function () {
+    $fixture = createAbsensiAksesFixture();
+
+    $pertemuan = createAbsensiAksesPertemuan($fixture, $fixture['groupB'], 20, 'Terjadwal');
+
+    $this->actingAs($fixture['userA'])
+        ->post(route('absensi-sik.pertemuan.selesai', $pertemuan))
+        ->assertRedirect(route('absensi-sik.index'))
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('pertemuan', [
+        'id' => $pertemuan->id,
+        'status' => 'Terlaksana',
+    ]);
+
+    $this->assertDatabaseHas('riwayat_perubahan_absensi', [
+        'jenis_perubahan' => 'status_pertemuan',
+        'pertemuan_id' => $pertemuan->id,
+        'status_sebelumnya' => 'Terjadwal',
+        'status_sesudahnya' => 'Terlaksana',
+    ]);
+});
+
+test('instruktur tidak aktif tidak dapat menandai pertemuan menjadi terlaksana', function () {
+    $fixture = createAbsensiAksesFixture();
+
+    $pertemuan = createAbsensiAksesPertemuan($fixture, $fixture['groupB'], 21, 'Terjadwal');
+
+    $this->actingAs($fixture['userNonaktif'])
+        ->post(route('absensi-sik.pertemuan.selesai', $pertemuan))
+        ->assertForbidden();
+
+    $this->assertDatabaseHas('pertemuan', [
+        'id' => $pertemuan->id,
+        'status' => 'Terjadwal',
+    ]);
+});
+
+test('instruktur tidak dapat menandai pertemuan dibatalkan menjadi terlaksana', function () {
+    $fixture = createAbsensiAksesFixture();
+
+    $pertemuan = createAbsensiAksesPertemuan($fixture, $fixture['groupB'], 22, 'Dibatalkan');
+
+    $this->actingAs($fixture['userA'])
+        ->post(route('absensi-sik.pertemuan.selesai', $pertemuan))
+        ->assertSessionHasErrors('pertemuan_id');
+
+    $this->assertDatabaseHas('pertemuan', [
+        'id' => $pertemuan->id,
+        'status' => 'Dibatalkan',
     ]);
 });

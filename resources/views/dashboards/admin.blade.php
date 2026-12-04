@@ -20,7 +20,7 @@
 
     <section class="row g-3" aria-label="Ringkasan SIK">
         <div class="col-6 col-xl-3"><article class="sd-kpi-card"><div class="sd-kpi-heading"><span>Total Santri</span><span class="sd-kpi-icon maroon"><x-sik-icon name="students" /></span></div><strong>{{ number_format($adminStats['totalSantri']) }}</strong><small>Data santri terdaftar</small></article></div>
-        <div class="col-6 col-xl-3"><article class="sd-kpi-card"><div class="sd-kpi-heading"><span>Total Dosen</span><span class="sd-kpi-icon gold"><x-sik-icon name="users" /></span></div><strong>{{ number_format($adminStats['totalDosen']) }}</strong><small>Data dosen terdaftar</small></article></div>
+        <div class="col-6 col-xl-3"><article class="sd-kpi-card"><div class="sd-kpi-heading"><span>Total Instruktur</span><span class="sd-kpi-icon gold"><x-sik-icon name="users" /></span></div><strong>{{ number_format($adminStats['totalDosen']) }}</strong><small>Data instruktur terdaftar</small></article></div>
         <div class="col-6 col-xl-3"><article class="sd-kpi-card"><div class="sd-kpi-heading"><span>Rata-rata Kehadiran</span><span class="sd-kpi-icon blue"><x-sik-icon name="calendar" /></span></div><strong>{{ $adminStats['rataKehadiranDisplay'] }}</strong><small>{{ number_format($adminStats['totalRekap']) }} baris rekap</small></article></div>
         <div class="col-6 col-xl-3"><article class="sd-kpi-card"><div class="sd-kpi-heading"><span>Santri Lulus</span><span class="sd-kpi-icon green"><x-sik-icon name="check" /></span></div><strong>{{ number_format($adminStats['mahasiswaLulus']) }}</strong><small>{{ $dashboardPeriod?->nama_periode ?? 'Periode aktif' }}</small></article></div>
     </section>
@@ -97,14 +97,14 @@
                     </div>
                 </div>
 
-                <p class="admin-certificate-description">Kelola sertifikat santri berdasarkan keputusan Admin terbaru, bukan ambang kehadiran.</p>
+                <p class="admin-certificate-description">Kelola penerbitan sertifikat kelulusan santri berdasarkan hasil evaluasi dan ketentuan kelulusan SIK.</p>
 
                 <div class="admin-certificate-callout">
                     <div class="admin-certificate-count">
                         <strong class="admin-certificate-count-value">{{ number_format($adminStats['mahasiswaLulus']) }}</strong>
                         <span class="admin-certificate-count-label">santri dengan keputusan Lulus</span>
                     </div>
-                    <p class="admin-certificate-note">Jumlah ini mengikuti keputusan Admin terbaru. Ambang {{ $adminStats['minimumPercentageDisplay'] }} hanya syarat mengikuti ujian.</p>
+                    <p class="admin-certificate-note">Jumlah ini mengikuti hasil evaluasi dan keputusan kelulusan terbaru. Ambang {{ $adminStats['minimumPercentageDisplay'] }} hanya syarat mengikuti ujian.</p>
                 </div>
 
                 <a class="sd-button sd-button-primary admin-certificate-action" href="{{ route('sertifikat-sik.index') }}">

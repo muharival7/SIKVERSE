@@ -40,7 +40,7 @@ class RegisteredUserController extends Controller
             'jenis_kelamin' => ['required', Rule::in(['Laki-laki', 'Perempuan'])],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ], [
-            'nomor_induk.regex' => 'Nomor Induk/NIM hanya boleh berisi angka 0-9.',
+            'nomor_induk.regex' => 'NIM hanya boleh berisi angka 0-9.',
         ]);
 
         $user = DB::transaction(function () use ($request): User {

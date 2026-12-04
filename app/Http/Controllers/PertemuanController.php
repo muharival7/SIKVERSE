@@ -212,6 +212,7 @@ class PertemuanController extends Controller
                 'required',
                 'integer',
                 'min:1',
+                'max:255',
                 Rule::unique('pertemuan', 'pertemuan_ke')
                     ->where('kegiatan_id', $request->input('kegiatan_id'))
                     ->ignore($pertemuan?->id),
@@ -284,14 +285,8 @@ class PertemuanController extends Controller
             ]);
         }
 
-        $tanggalMulai = $periode->tanggal_mulai->toDateString();
-        $tanggalSelesai = $periode->tanggal_selesai->toDateString();
-
-        if ($validated['tanggal'] < $tanggalMulai || $validated['tanggal'] > $tanggalSelesai) {
-            throw ValidationException::withMessages([
-                'tanggal' => 'Tanggal pertemuan harus berada dalam rentang periode "'.$periode->nama_periode.'" ('.$tanggalMulai.' hingga '.$tanggalSelesai.').',
-            ]);
-        }
+        // Tanggal pertemuan dapat dipilih bebas (termasuk di luar rentang periode), sesuai keputusan bisnis.
+        // Validasi format/wajib tetap dijaga di aturan request.
 
         return $validated;
     }

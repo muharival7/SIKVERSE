@@ -17,7 +17,7 @@
                 {{ $item->anggotaPeriode?->santri?->nama ?? 'Santri' }}
             </h1>
             <p class="text-muted mb-0">
-                Nomor induk: {{ $item->anggotaPeriode?->santri?->nomor_induk ?? '—' }}
+                NIM: {{ $item->anggotaPeriode?->santri?->nomor_induk ?? '—' }}
                 · Kelompok: {{ $item->anggotaPeriode?->kelompok?->nama_kelompok ?? $item->anggotaPeriode?->kelompok?->nama ?? '—' }}
             </p>
         </div>
@@ -42,7 +42,7 @@
                     </div>
                 </div>
                 <div class="col-sm-6 col-lg-4">
-                    <div class="text-muted small">Nomor induk</div>
+                    <div class="text-muted small">NIM</div>
                     <div class="fw-semibold">
                         {{ $item->anggotaPeriode?->santri?->nomor_induk ?? '—' }}
                     </div>
@@ -60,9 +60,9 @@
                     </div>
                 </div>
                 <div class="col-sm-6 col-lg-4">
-                    <div class="text-muted small">Nama kegiatan</div>
+                    <div class="text-muted small">Aktivitas</div>
                     <div class="fw-semibold">
-                        {{ $item->kegiatan?->nama_kegiatan ?? 'Seluruh kegiatan periode' }}
+                        {{ $item->kegiatan_label ?? 'Belum Ada Kegiatan' }}
                     </div>
                 </div>
                 <div class="col-sm-6 col-lg-4">
@@ -164,7 +164,7 @@
                     @empty
                         <tr>
                             <td colspan="6" class="text-center text-muted py-5">
-                                Belum ada pertemuan pada kegiatan ini.
+                                Belum ada pertemuan untuk santri ini.
                             </td>
                         </tr>
                     @endforelse

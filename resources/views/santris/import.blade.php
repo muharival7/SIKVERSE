@@ -23,16 +23,18 @@
                 <div class="card-body p-4">
                     <h2 class="h5 fw-bold">1. Unduh template</h2>
                     <p class="text-muted">Template membantu menyiapkan kolom yang dikenali sistem.</p>
-                    <a class="btn btn-outline-danger" href="{{ route('santris.import.template') }}"><x-sik-icon name="download" class="me-1" /> Unduh template Excel</a>
+                    <a id="santri-template-link" class="btn btn-outline-danger" href="{{ route('santris.import.template') }}" data-template-url="{{ route('santris.import.template') }}"><x-sik-icon name="download" class="me-1" /> Unduh template Excel</a>
                     <hr class="my-4">
                     <h3 class="h6 fw-bold">Ketentuan data</h3>
                     <ul class="small text-muted ps-3 mb-0">
                         <li><strong>Wajib:</strong> NIM, Nama, Kelompok, dan periode yang dapat dikenali.</li>
                         <li><strong>NIM:</strong> Hanya angka 0-9. Awalan 0 harus tetap ditulis dan kolom sebaiknya bertipe teks.</li>
                         <li>Jenis kelamin tidak perlu diisi pada import; data jenis kelamin lama tetap dipertahankan.</li>
-                        <li>Header dapat memakai nama seperti NIM/Nomor Induk, Nama, Program Studi, Kelompok/Kelas, dan Periode.</li>
-                        <li>Judul semester dan tahun di atas tabel dapat digunakan untuk mengenali periode.</li>
-                        <li>Kelompok harus sudah aktif pada periode tersebut. Perbaiki nama kelompok pada pratinjau bila perlu; kelompok tidak dibuat atau diganti otomatis.</li>
+                        <li>Header boleh berada di beberapa baris awal, misalnya baris ke-4. Nama kolom yang dikenali antara lain NO., NIM, NAMA, PROGRAM STUDI/PRODI, dan KELOMPOK/KELAS.</li>
+                        <li>Baris judul di atas tabel dan kolom periode dapat digunakan untuk mengenali periode. Sistem tidak menebak periode dari nama file.</li>
+                        <li>Jika file tidak memuat periode, pilih periode import yang aktif pada formulir. Sistem tidak membuat periode baru otomatis.</li>
+                        <li>Kelompok harus sudah aktif pada periode tersebut. Perbaiki kelompok pada pratinjau bila perlu; kelompok tidak dibuat atau diganti otomatis.</li>
+                        <li>NIM duplikat di dalam file atau yang sudah terdaftar akan ditolak seluruhnya. Duplikasi identik dan konflik kelompok ditampilkan terpisah untuk diperiksa; sistem tidak menggabungkan atau menghapus baris otomatis.</li>
                         <li>Program Studi boleh kosong. Status kosong mengikuti status awal database: Aktif.</li>
                         @if (config('sik.auth.require_email_verification'))
                             <li class="text-danger">Email asli wajib diisi karena verifikasi email aktif.</li>
@@ -53,6 +55,16 @@
                     <form action="{{ route('santris.import.preview') }}" method="POST" enctype="multipart/form-data" class="vstack gap-3">
                         @csrf
                         <div>
+                            <label for="santri-periode" class="form-label fw-semibold">Periode import</label>
+                            <select id="santri-periode" class="form-select" name="periode_sik_id">
+                                <option value="">Gunakan periode dari file</option>
+                                @foreach ($periodes as $periode)
+                                    <option value="{{ $periode->id }}" @selected((string) old('periode_sik_id') === (string) $periode->id)>{{ $periode->nama_periode }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">Pilih periode hanya jika file tidak memuat semester dan tahun. Template yang diunduh mengikuti periode yang dipilih di sini.</div>
+                        </div>
+                        <div>
                             <label for="santri-xlsx" class="form-label fw-semibold">File Excel (.xlsx)</label>
                             <input id="santri-xlsx" class="form-control" type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
                             <div class="form-text">Sistem akan mencari header di beberapa baris pertama dan mengabaikan baris kosong.</div>
@@ -65,3 +77,26 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const periodSelect = document.getElementById('santri-periode');
+        const templateLink = document.getElementById('santri-template-link');
+
+        if (!periodSelect || !templateLink) {
+            return;
+        }
+
+        const syncTemplateLink = () => {
+            const baseUrl = templateLink.dataset.templateUrl;
+            templateLink.href = periodSelect.value === ''
+                ? baseUrl
+                : baseUrl + '?periode_sik_id=' + encodeURIComponent(periodSelect.value);
+        };
+
+        periodSelect.addEventListener('change', syncTemplateLink);
+        syncTemplateLink();
+    });
+</script>
+@endpush

@@ -2,13 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AbsensiSik;
 use App\Models\InfrastrukturSik;
 use App\Models\Kelompok;
+use App\Models\KelulusanSik;
+use App\Models\Nilai;
 use App\Models\PeriodeSik;
 use App\Models\Pertemuan;
+use App\Models\RekapKehadiranSik;
+use App\Models\SertifikatSik;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class KelompokController extends Controller
@@ -125,24 +132,79 @@ class KelompokController extends Controller
             ],
         ]);
 
-        if (
-            (int) $validated['periode_sik_id'] !== (int) $kelompok->periode_sik_id
-            && (
-                $kelompok->anggota()->exists()
-                || $kelompok->kegiatan()->exists()
-                || Pertemuan::where('kelompok_host_id', $kelompok->id)->exists()
-            )
-        ) {
-            return back()->withInput()->withErrors([
-                'periode_sik_id' => 'Periode kelompok tidak dapat diubah setelah kelompok dipakai oleh anggota, kegiatan, atau pertemuan.',
-            ]);
+        if ((int) $validated['periode_sik_id'] !== (int) $kelompok->periode_sik_id) {
+            $blockingReasons = $this->periodeChangeBlockingReasons($kelompok);
+
+            if ($blockingReasons !== []) {
+                return back()->withInput()->withErrors([
+                    'periode_sik_id' => 'Periode kelompok tidak dapat diubah karena kelompok sudah memiliki '.implode(', ', $blockingReasons).'.',
+                ]);
+            }
         }
 
-        $kelompok->update($validated);
+        DB::transaction(function () use ($kelompok, $validated): void {
+            $freshKelompok = Kelompok::query()->lockForUpdate()->findOrFail($kelompok->id);
+
+            if ((int) $validated['periode_sik_id'] !== (int) $freshKelompok->periode_sik_id) {
+                $blockingReasons = $this->periodeChangeBlockingReasons($freshKelompok);
+                if ($blockingReasons !== []) {
+                    throw ValidationException::withMessages([
+                        'periode_sik_id' => 'Periode kelompok tidak dapat diubah karena kelompok sudah memiliki '.implode(', ', $blockingReasons).'.',
+                    ]);
+                }
+            }
+
+            $freshKelompok->update($validated);
+        });
 
         return redirect()
             ->route('kelompok.index')
             ->with('success', 'Kelompok berhasil diperbarui.');
+    }
+
+    /** @return list<string> */
+    private function periodeChangeBlockingReasons(Kelompok $kelompok): array
+    {
+        $reasons = [];
+
+        if ($kelompok->anggota()->exists()) {
+            $reasons[] = 'data anggota';
+        }
+
+        if ($kelompok->kegiatan()->exists()) {
+            $reasons[] = 'data kegiatan';
+        }
+
+        if (Pertemuan::query()->where('kelompok_host_id', $kelompok->id)->exists()) {
+            $reasons[] = 'data pertemuan';
+        }
+
+        $anggotaIds = $kelompok->anggota()->pluck('id');
+        if ($anggotaIds->isNotEmpty()) {
+            if (AbsensiSik::query()->whereIn('anggota_periode_sik_id', $anggotaIds)->exists()) {
+                $reasons[] = 'data absensi';
+            }
+
+            if (Nilai::query()->whereIn('anggota_periode_sik_id', $anggotaIds)->exists()) {
+                $reasons[] = 'data nilai';
+            }
+
+            if (RekapKehadiranSik::query()->whereIn('anggota_periode_sik_id', $anggotaIds)->exists()) {
+                $reasons[] = 'data rekap kehadiran';
+            }
+
+            if (KelulusanSik::query()->whereIn('anggota_periode_sik_id', $anggotaIds)->exists()) {
+                $reasons[] = 'data kelulusan';
+            }
+
+            if (SertifikatSik::query()
+                ->whereHas('kelulusan', fn ($query) => $query->whereIn('anggota_periode_sik_id', $anggotaIds))
+                ->exists()) {
+                $reasons[] = 'data sertifikat';
+            }
+        }
+
+        return array_values(array_unique($reasons));
     }
 
     public function destroy(Kelompok $kelompok)

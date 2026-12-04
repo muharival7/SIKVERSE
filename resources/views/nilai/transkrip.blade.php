@@ -31,13 +31,13 @@
                 <div class="table-responsive">
                     <table class="table table-hover table-bordered align-middle mb-0">
                         <thead class="table-light">
-                            <tr><th>Semester</th><th>Mata Pelajaran</th><th>Nilai</th><th>Keterangan</th><th>Instruktur</th></tr>
+                            <tr><th>Semester</th><th>Materi</th><th>Nilai</th><th>Keterangan</th><th>Instruktur</th></tr>
                         </thead>
                         <tbody>
                             @foreach ($nilaiTahun as $catatan)
                                 <tr>
                                     <td>{{ $catatan->semester }}</td>
-                                    <td>{{ $catatan->mataPelajaran?->nama_mapel ?? 'Mata pelajaran tidak tersedia' }}</td>
+                                    <td>{{ $catatan->mataPelajaran?->nama_mapel ?? 'Materi tidak tersedia' }}</td>
                                     <td>{{ number_format((float) $catatan->nilai, 2) }}</td>
                                     <td>{{ $catatan->keterangan ?: '-' }}</td>
                                     <td>{{ $catatan->infrastrukturSik?->nama ?? '-' }}</td>

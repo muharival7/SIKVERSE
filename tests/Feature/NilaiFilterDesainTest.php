@@ -330,7 +330,7 @@ test('tampilan nilai memakai aset dan tata letak responsif', function () {
         ->assertSee('nilai-student-meta', false)
         ->assertSee('nilai-form-grid', false)
         ->assertSee('nilai-add-details', false)
-        ->assertSee('Mata pelajaran')
+        ->assertSee('Materi')
         ->assertSee('Semester')
         ->assertSee('Tahun ajaran')
         ->assertSee('Nilai (0–100)')

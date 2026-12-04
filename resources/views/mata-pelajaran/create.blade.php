@@ -2,7 +2,7 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            Tambah Mata Pelajaran
+            Tambah Materi
         </h2>
     </x-slot>
 
@@ -12,7 +12,7 @@
             <div class="bg-white shadow-sm sm:rounded-lg p-6">
 
                 <h3 class="text-lg font-bold mb-6">
-                    Form Tambah Mata Pelajaran
+                    Form Tambah Materi
                 </h3>
 
                 @if ($errors->any())
@@ -30,7 +30,7 @@
 
                     <div class="mb-4">
                         <label class="block font-medium mb-2">
-                            Kode Mata Pelajaran
+                            Kode Materi
                         </label>
                         <input type="text"
                                name="kode_mapel"
@@ -42,12 +42,12 @@
 
                     <div class="mb-4">
                         <label class="block font-medium mb-2">
-                            Nama Mata Pelajaran
+                            Nama Materi
                         </label>
                         <input type="text"
                                name="nama_mapel"
                                value="{{ old('nama_mapel') }}"
-                               placeholder="Masukkan nama mata pelajaran"
+                               placeholder="Masukkan nama materi"
                                class="w-full border-gray-300 rounded-lg"
                                required>
                     </div>
@@ -108,7 +108,7 @@
 
                         <button type="submit"
                                 class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg">
-                            Simpan Mata Pelajaran
+                            Simpan Materi
                         </button>
                     </div>
 

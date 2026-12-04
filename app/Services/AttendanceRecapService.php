@@ -121,6 +121,7 @@ class AttendanceRecapService
      * bersifat bersama (kelompok_id null) atau menjadi kelompok anggota.
      * Kegiatan tidak ditebak dari cache rekap maupun absensi.
      *
+     * @param  Collection<int, Kegiatan>|null  $kegiatan
      * @return array{
      *     anggota_periode_sik_id: int,
      *     kegiatan_id: null,
@@ -137,7 +138,7 @@ class AttendanceRecapService
      *     tersedia: bool
      * }
      */
-    public function calculateForAnggota(int $anggotaPeriodeSikId): array
+    public function calculateForAnggota(int $anggotaPeriodeSikId, ?Collection $kegiatan = null): array
     {
         if (isset($this->anggotaMetricCache[$anggotaPeriodeSikId])) {
             return $this->anggotaMetricCache[$anggotaPeriodeSikId];
@@ -149,9 +150,11 @@ class AttendanceRecapService
             return $this->emptyMetric($anggotaPeriodeSikId);
         }
 
+        $kegiatan ??= $this->kegiatanForAnggota($anggota);
+
         $metric = $this->calculateForKegiatanIds(
             $anggotaPeriodeSikId,
-            $this->kegiatanForAnggota($anggota)->modelKeys()
+            $kegiatan->modelKeys()
         );
 
         return $this->anggotaMetricCache[$anggotaPeriodeSikId] = [
@@ -162,7 +165,8 @@ class AttendanceRecapService
 
     /**
      * Agregasi untuk sekumpulan kegiatan yang dianggap satu entitas tampilan.
-     * Dipakai agar kegiatan duplikat tidak membuat santri tampil berkali-kali.
+     * Perhitungan berbasis pertemuan Terlaksana unik dan absensi unik per
+     * pertemuan agar tidak double counting.
      *
      * @param  array<int, int>  $kegiatanIds
      * @return array<string, mixed>
@@ -183,78 +187,119 @@ class AttendanceRecapService
             return $this->emptyMetric($anggotaPeriodeSikId);
         }
 
-        $totals = [
-            'total_pertemuan' => 0,
-            'jumlah_absensi' => 0,
-            'jumlah_hadir' => 0,
-            'jumlah_izin' => 0,
-            'jumlah_sakit' => 0,
-            'jumlah_alpha' => 0,
-            'jumlah_tidak_lengkap' => 0,
-        ];
+        $totalPertemuanTerlaksana = (int) Pertemuan::query()
+            ->whereIn('kegiatan_id', $validIds)
+            ->where('status', 'Terlaksana')
+            ->count();
 
-        foreach ($validIds as $kegiatanId) {
-            $metric = $this->calculate($anggotaPeriodeSikId, $kegiatanId);
+        $jumlahPerStatus = AbsensiSik::query()
+            ->join('pertemuan', 'pertemuan.id', '=', 'absensi_sik.pertemuan_id')
+            ->where('absensi_sik.anggota_periode_sik_id', $anggotaPeriodeSikId)
+            ->whereIn('pertemuan.kegiatan_id', $validIds)
+            ->where('pertemuan.status', 'Terlaksana')
+            ->whereIn('absensi_sik.status', self::STATUSES_RECORDED)
+            ->selectRaw('absensi_sik.status as absensi_status, count(distinct absensi_sik.pertemuan_id) as aggregate')
+            ->groupBy('absensi_sik.status')
+            ->pluck('aggregate', 'absensi_status');
 
-            foreach ($totals as $key => $value) {
-                $totals[$key] = $value + $metric[$key];
-            }
-        }
+        $jumlahHadir = (int) ($jumlahPerStatus['Hadir'] ?? 0);
+        $jumlahIzin = (int) ($jumlahPerStatus['Izin'] ?? 0);
+        $jumlahSakit = (int) ($jumlahPerStatus['Sakit'] ?? 0);
+        $jumlahAlpha = (int) ($jumlahPerStatus['Alpha'] ?? 0);
+        $jumlahTidakLengkap = (int) ($jumlahPerStatus['Tidak Lengkap'] ?? 0);
+        $jumlahAbsensi = $jumlahHadir + $jumlahIzin + $jumlahSakit + $jumlahAlpha + $jumlahTidakLengkap;
 
-        $tersedia = $totals['total_pertemuan'] > 0;
-        $memenuhi = $this->meetsThreshold($totals['jumlah_hadir'], $totals['total_pertemuan']);
+        $tersedia = $totalPertemuanTerlaksana > 0;
+        $memenuhi = $this->meetsThreshold($jumlahHadir, $totalPertemuanTerlaksana);
 
         return [
             'anggota_periode_sik_id' => $anggotaPeriodeSikId,
             'kegiatan_id' => count($validIds) === 1 ? $validIds[0] : null,
-            ...$totals,
-            'persentase' => $tersedia && $totals['jumlah_absensi'] > 0
-                ? ($totals['jumlah_hadir'] / $totals['total_pertemuan']) * 100
+            'total_pertemuan' => $totalPertemuanTerlaksana,
+            'jumlah_absensi' => $jumlahAbsensi,
+            'jumlah_hadir' => $jumlahHadir,
+            'jumlah_izin' => $jumlahIzin,
+            'jumlah_sakit' => $jumlahSakit,
+            'jumlah_alpha' => $jumlahAlpha,
+            'jumlah_tidak_lengkap' => $jumlahTidakLengkap,
+            'persentase' => $tersedia && $jumlahAbsensi > 0
+                ? ($jumlahHadir / $totalPertemuanTerlaksana) * 100
                 : null,
-            'status' => $this->metricStatus($tersedia, $totals['jumlah_absensi'], $memenuhi),
+            'status' => $this->metricStatus($tersedia, $jumlahAbsensi, $memenuhi),
             'memenuhi' => $memenuhi,
             'tersedia' => $tersedia,
         ];
     }
 
     /**
-     * Baris tampilan rekap untuk anggota aktif, termasuk anggota yang belum
-     * memiliki absensi atau baris rekap tersimpan.
+     * Total pertemuan Terlaksana untuk sekumpulan anggota dalam satu query.
+     *
+     * Memakai batas kegiatan yang sama dengan kegiatanForAnggota(): kegiatan
+     * pada periode anggota yang bersifat bersama atau menjadi kelompok anggota.
+     * Dipakai untuk ringkasan daftar kehadiran agar tidak menjalankan
+     * perhitungan per santri (N+1).
+     *
+     * @param  iterable<int, AnggotaPeriodeSik>  $anggota
+     * @return array<int, int>
+     */
+    public function totalPertemuanForAnggota(iterable $anggota): array
+    {
+        $anggotaIds = collect($anggota)
+            ->filter(fn ($item): bool => $item instanceof AnggotaPeriodeSik)
+            ->map(fn (AnggotaPeriodeSik $item): int => (int) $item->id)
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values();
+
+        if ($anggotaIds->isEmpty()) {
+            return [];
+        }
+
+        return DB::table('anggota_periode_sik')
+            ->join('kegiatan', 'kegiatan.periode_sik_id', '=', 'anggota_periode_sik.periode_sik_id')
+            ->join('pertemuan', 'pertemuan.kegiatan_id', '=', 'kegiatan.id')
+            ->whereIn('anggota_periode_sik.id', $anggotaIds->all())
+            ->where(function ($query): void {
+                $query->whereNull('kegiatan.kelompok_id')
+                    ->orWhereColumn('kegiatan.kelompok_id', 'anggota_periode_sik.kelompok_id');
+            })
+            ->where('pertemuan.status', 'Terlaksana')
+            ->groupBy('anggota_periode_sik.id')
+            ->selectRaw('anggota_periode_sik.id as anggota_periode_sik_id, COUNT(DISTINCT pertemuan.id) as total_pertemuan')
+            ->pluck('total_pertemuan', 'anggota_periode_sik_id')
+            ->map(fn ($total): int => (int) $total)
+            ->all();
+    }
+
+    /**
+     * Satu baris per mahasiswa/anggota periode agar rekap utama tidak ganda
+     * saat santri mengikuti lebih dari satu aktivitas (mis. Teknologi + Rabu Mengaji).
+     * Angka diagregasi dari seluruh kegiatan yang sah untuk anggota tersebut.
      *
      * @param  Collection<int, AnggotaPeriodeSik>  $anggota
      * @return Collection<int, RekapKehadiranSik>
      */
     public function displayRows(Collection $anggota): Collection
     {
-        return $anggota->flatMap(function (AnggotaPeriodeSik $item): Collection {
-            $groups = $this->groupedKegiatanForAnggota($item);
+        return $anggota->map(function (AnggotaPeriodeSik $item): RekapKehadiranSik {
+            $kegiatan = $this->kegiatanForAnggota($item);
+            $kegiatanIds = $kegiatan->modelKeys();
 
-            if ($groups->isEmpty()) {
-                return collect([
-                    $this->makeDisplayRow($item, null, $this->calculateForAnggota((int) $item->id)),
-                ]);
-            }
-
-            return $groups->map(function (array $group) use ($item): RekapKehadiranSik {
-                /** @var Kegiatan $kegiatan */
-                $kegiatan = $group['kegiatan'];
-
-                return $this->makeDisplayRow(
-                    $item,
-                    $kegiatan,
-                    $this->calculateForKegiatanIds((int) $item->id, $group['kegiatan_ids']),
-                    $group['kegiatan_ids']
-                );
-            });
+            return $this->makeDisplayRow(
+                $item,
+                null,
+                $this->calculateForAnggota((int) $item->id, $kegiatan),
+                $kegiatanIds,
+                $kegiatan
+            );
         })->values();
     }
 
     /**
-     * Satu baris tampilan untuk detail rekap. Kegiatan harus masih menjadi
-     * bagian dari periode dan kelompok anggota; baris boleh dibuat tanpa
-     * catatan rekap tersimpan.
-     */
-    /**
+     * Satu baris tampilan untuk detail rekap mahasiswa.
+     * Menggabungkan seluruh kegiatan yang sah untuk anggota agar detail
+     * menampilkan statistik gabungan lintas aktivitas.
+     *
      * @param  array<int, int>|null  $kegiatanIds
      */
     public function displayRowForAnggota(
@@ -263,22 +308,24 @@ class AttendanceRecapService
         ?array $kegiatanIds = null
     ): ?RekapKehadiranSik {
         $requestedIds = $kegiatanIds ?? (($kegiatanId !== null) ? [$kegiatanId] : []);
+        $kegiatan = $this->kegiatanForAnggota($anggota);
+        $allowedIds = $kegiatan->modelKeys();
 
-        if ($requestedIds === []) {
-            return $this->makeDisplayRow($anggota, null, $this->calculateForAnggota((int) $anggota->id));
-        }
-
-        $group = $this->matchingKegiatanGroup($anggota, $requestedIds);
-
-        if ($group === null) {
-            return null;
+        // Jika parameter kegiatan diberikan (kompatibilitas route lama), pastikan
+        // kegiatan itu memang milik anggota; tetap tampilkan ringkasan gabungan.
+        if ($requestedIds !== []) {
+            $validRequested = array_values(array_intersect(array_values(array_unique(array_map('intval', $requestedIds))), $allowedIds));
+            if ($validRequested === []) {
+                return null;
+            }
         }
 
         return $this->makeDisplayRow(
             $anggota,
-            $group['kegiatan'],
-            $this->calculateForKegiatanIds((int) $anggota->id, $group['kegiatan_ids']),
-            $group['kegiatan_ids']
+            null,
+            $this->calculateForAnggota((int) $anggota->id, $kegiatan),
+            $allowedIds,
+            $kegiatan
         );
     }
 
@@ -286,10 +333,8 @@ class AttendanceRecapService
      * Riwayat pertemuan untuk detail rekap. Pertemuan Terjadwal tetap tampil
      * sebagai informasi, tetapi tidak menyumbang angka kehadiran.
      *
-     * @return Collection<int, Pertemuan>
-     */
-    /**
      * @param  array<int, int>|null  $kegiatanIds
+     * @return Collection<int, Pertemuan>
      */
     public function pertemuanForAnggota(
         AnggotaPeriodeSik $anggota,
@@ -297,14 +342,16 @@ class AttendanceRecapService
         ?array $kegiatanIds = null
     ): Collection {
         $requestedIds = $kegiatanIds ?? (($kegiatanId !== null) ? [$kegiatanId] : []);
-        $group = $requestedIds === [] ? null : $this->matchingKegiatanGroup($anggota, $requestedIds);
 
-        if ($group !== null) {
-            $kegiatanIdsForQuery = $group['kegiatan_ids'];
-        } elseif ($requestedIds === []) {
-            $kegiatanIdsForQuery = $this->kegiatanForAnggota($anggota)->modelKeys();
+        if ($requestedIds === []) {
+            $kegiatanIdsForQuery = $this->kegiatanForAnggota($anggota)
+                ->pluck('id')
+                ->map(fn ($id): int => (int) $id)
+                ->values()
+                ->all();
         } else {
-            return collect();
+            $allowedIds = $this->kegiatanForAnggota($anggota)->modelKeys();
+            $kegiatanIdsForQuery = array_values(array_intersect(array_values(array_unique(array_map('intval', $requestedIds))), $allowedIds));
         }
 
         if ($kegiatanIdsForQuery === []) {
@@ -751,51 +798,6 @@ class AttendanceRecapService
             ->all();
     }
 
-    /**
-     * Kegiatan dengan periode, kelompok, dan nama yang sama dibaca sebagai
-     * satu entitas rekap. Ini mencegah santri tampil ganda hanya karena ada
-     * dua baris kegiatan duplikat di database.
-     *
-     * @return Collection<int, array{kegiatan: Kegiatan, kegiatan_ids: array<int, int>}>
-     */
-    private function groupedKegiatanForAnggota(AnggotaPeriodeSik $anggota): Collection
-    {
-        return $this->kegiatanForAnggota($anggota)
-            ->groupBy(fn (Kegiatan $kegiatan): string => $this->activityGroupKey($kegiatan))
-            ->map(function (Collection $items): array {
-                $sorted = $items->sortBy('id')->values();
-                /** @var Kegiatan $primary */
-                $primary = $sorted->first();
-
-                return [
-                    'kegiatan' => $primary,
-                    'kegiatan_ids' => $sorted->modelKeys(),
-                ];
-            })
-            ->values();
-    }
-
-    /**
-     * @param  array<int, int>  $kegiatanIds
-     * @return array{kegiatan: Kegiatan, kegiatan_ids: array<int, int>}|null
-     */
-    private function matchingKegiatanGroup(AnggotaPeriodeSik $anggota, array $kegiatanIds): ?array
-    {
-        $requestedIds = array_map('intval', $kegiatanIds);
-
-        return $this->groupedKegiatanForAnggota($anggota)
-            ->first(fn (array $group): bool => array_intersect($group['kegiatan_ids'], $requestedIds) !== []);
-    }
-
-    private function activityGroupKey(Kegiatan $kegiatan): string
-    {
-        return implode('|', [
-            (int) $kegiatan->periode_sik_id,
-            $kegiatan->kelompok_id === null ? 'bersama' : (int) $kegiatan->kelompok_id,
-            mb_strtolower(trim((string) $kegiatan->nama_kegiatan)),
-        ]);
-    }
-
     /** @return Collection<int, Kegiatan> */
     private function kegiatanForAnggota(AnggotaPeriodeSik $anggota): Collection
     {
@@ -814,16 +816,37 @@ class AttendanceRecapService
     /**
      * @param  array<string, mixed>  $metric
      * @param  array<int, int>  $kegiatanIds
+     * @param  Collection<int, Kegiatan>|null  $kegiatanList
      */
     private function makeDisplayRow(
         AnggotaPeriodeSik $anggota,
         ?Kegiatan $kegiatan,
         array $metric,
-        array $kegiatanIds = []
+        array $kegiatanIds = [],
+        ?Collection $kegiatanList = null
     ): RekapKehadiranSik {
+        $kegiatanIds = array_values(array_unique(array_map('intval', $kegiatanIds)));
+        $activityNames = $kegiatanList !== null
+            ? $kegiatanList
+                ->pluck('nama_kegiatan')
+                ->filter(fn ($name): bool => is_string($name) && trim($name) !== '')
+                ->map(fn (string $name): string => trim($name))
+                ->unique()
+                ->values()
+            : ($kegiatanIds === []
+                ? collect()
+                : Kegiatan::query()
+                    ->whereIn('id', $kegiatanIds)
+                    ->orderBy('id')
+                    ->pluck('nama_kegiatan')
+                    ->filter(fn ($name): bool => is_string($name) && trim($name) !== '')
+                    ->map(fn (string $name): string => trim($name))
+                    ->unique()
+                    ->values());
+
         $row = new RekapKehadiranSik([
             'anggota_periode_sik_id' => (int) $anggota->id,
-            'kegiatan_id' => $kegiatan?->id,
+            'kegiatan_id' => count($kegiatanIds) === 1 ? $kegiatanIds[0] : null,
             'total_pertemuan' => $metric['total_pertemuan'],
             'jumlah_hadir' => $metric['jumlah_hadir'],
             'jumlah_izin' => $metric['jumlah_izin'],
@@ -837,7 +860,9 @@ class AttendanceRecapService
         $row->setRelation('anggotaPeriode', $anggota);
         $row->setRelation('kegiatan', $kegiatan);
         $row->setAttribute('attendance_metric', $metric);
-        $row->setAttribute('kegiatan_ids', array_values(array_unique($kegiatanIds)));
+        $row->setAttribute('kegiatan_ids', $kegiatanIds);
+        $row->setAttribute('kegiatan_nama', $activityNames->implode(', '));
+        $row->setAttribute('kegiatan_label', $activityNames->isNotEmpty() ? $activityNames->implode(', ') : 'Belum Ada Kegiatan');
 
         return $row;
     }

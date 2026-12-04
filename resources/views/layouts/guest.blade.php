@@ -14,12 +14,7 @@
     </head>
     <body class="font-sans antialiased sik-auth-page">
         <main class="sik-auth-shell">
-            <aside class="sik-auth-visual" aria-label="Kegiatan Sekolah Islam Kebangsaan">
-                <a class="sik-auth-visual-brand" href="{{ route('beranda') }}">
-                    <img src="{{ asset('images/logo-fst.png') }}" alt="Logo Fakultas Sains dan Teknologi">
-                    <span><strong>SIKVERSE</strong><small>Fakultas Sains &amp; Teknologi</small></span>
-                </a>
-            </aside>
+            <aside class="sik-auth-visual" aria-label="Kegiatan Sekolah Islam Kebangsaan"></aside>
 
             <section class="sik-auth-panel" aria-label="Akun SIKVERSE">
                 <div class="sik-auth-content">

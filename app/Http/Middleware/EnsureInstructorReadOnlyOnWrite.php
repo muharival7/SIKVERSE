@@ -12,7 +12,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureInstructorReadOnlyOnWrite
 {
-    public const MESSAGE = 'Akun Dosen tidak aktif hanya memiliki akses baca-saja.';
+    public const MESSAGE = 'Akun Instruktur tidak aktif hanya memiliki akses baca-saja.';
 
     private const READ_ONLY_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 

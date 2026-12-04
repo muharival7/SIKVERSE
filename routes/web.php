@@ -32,10 +32,13 @@ Route::get('/', function () {
     return view('beranda');
 })->name('beranda');
 
-Route::get('/tentang-sik', fn (): RedirectResponse => redirect()->to(route('beranda').'#tentang'))
-    ->name('tentang-sik');
-Route::get('/layanan', fn (): RedirectResponse => redirect()->to(route('beranda').'#layanan'))
-    ->name('layanan');
+Route::get('/tentang-sik', function () {
+    return view('tentang-sik');
+})->name('tentang-sik');
+
+Route::get('/layanan', function () {
+    return view('layanan');
+})->name('layanan');
 
 // ==================================================
 // GANTI PASSWORD
@@ -145,6 +148,12 @@ Route::middleware($authenticatedMiddleware)->group(function (): void {
             ->name('santris.import.recheck');
         Route::post('/santris/import/commit', [SantriController::class, 'commitImport'])
             ->name('santris.import.commit');
+        Route::get('/santris/import/status/{batch}', [SantriController::class, 'importStatus'])
+            ->whereUuid('batch')
+            ->name('santris.import.status');
+        Route::post('/santris/import/status/{batch}/retry', [SantriController::class, 'retryImport'])
+            ->whereUuid('batch')
+            ->name('santris.import.retry');
 
         // Data Santri
         Route::resource('santris', SantriController::class);
@@ -212,6 +221,10 @@ Route::middleware($authenticatedMiddleware)->group(function (): void {
         Route::resource('absensi-sik', AbsensiSikController::class)
             ->only(['index', 'store', 'update']);
 
+        Route::get('/absensi-sik/{anggotaPeriodeSik}/detail', [AbsensiSikController::class, 'detail'])
+            ->whereNumber('anggotaPeriodeSik')
+            ->name('absensi-sik.detail');
+
         Route::post('/absensi-sik/pertemuan/{pertemuan}/ubah-tanggal', [AbsensiSikController::class, 'ubahTanggalPertemuan'])
             ->whereNumber('pertemuan')
             ->name('absensi-sik.pertemuan.ubah-tanggal');
@@ -231,7 +244,7 @@ Route::middleware($authenticatedMiddleware)->group(function (): void {
             ->name('rekap-kehadiran-sik.show');
     });
 
-    Route::middleware(['auth', 'password.changed', 'role:admin'])->group(function (): void {
+    Route::middleware(['auth', 'password.changed', 'role:admin,infrastruktur_sik'])->group(function (): void {
         Route::get('/rabu-mengaji', [RabuMengajiController::class, 'index'])
             ->name('rabu-mengaji.index');
         Route::get('/rabu-mengaji/{absensiSik}', [RabuMengajiController::class, 'show'])
@@ -242,6 +255,9 @@ Route::middleware($authenticatedMiddleware)->group(function (): void {
             ->name('rabu-mengaji.input');
         Route::post('/rabu-mengaji', [RabuMengajiController::class, 'store'])
             ->name('rabu-mengaji.store');
+    });
+
+    Route::middleware(['auth', 'password.changed', 'role:admin'])->group(function (): void {
         Route::get('/rabu-mengaji/import', [RabuMengajiImportController::class, 'importForm'])
             ->name('rabu-mengaji.import');
         Route::post('/rabu-mengaji/import/preview', [RabuMengajiImportController::class, 'previewImport'])

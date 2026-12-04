@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+<base href="http://127.0.0.1:8765/">
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="csrf-token" content="708teNUxpXR1dOqshbyTzhMIr9FREuKF8FotyzaA">
+
+        <title>Laravel</title>
+
+        <link rel="preconnect" href="https://fonts.bunny.net">
+        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet">
+        <link rel="preload" as="style" href="http://localhost/build/assets/app-DoQdYUgp.css" /><link rel="modulepreload" as="script" href="http://localhost/build/assets/app-RtO928pj.js" /><link rel="stylesheet" href="http://localhost/build/assets/app-DoQdYUgp.css" /><script type="module" src="http://localhost/build/assets/app-RtO928pj.js"></script>        <link rel="stylesheet" href="http://localhost/Css/login.css?v=1795951209">
+    <script id="browser-logger-active">
+(function() {
+    const ENDPOINT = 'http://localhost/_boost/browser-logs';
+    const logQueue = [];
+    let flushTimeout = null;
+    const captureTypes = ["error","warning","info","log","debug","table"];
+
+    console.log('🔍 Browser logger active (MCP server detected). Posting to: ' + ENDPOINT);
+
+    // Store original console methods
+    const originalConsole = {
+        log: console.log,
+        debug: console.debug,
+        info: console.info,
+        error: console.error,
+        warn: console.warn,
+        table: console.table
+    };
+
+    // Walk own enumerable keys so JSON.stringify cannot auto-invoke a proxy fake toJSON (e.g. Livewire's `$wire`) and fire a real request.
+    function toSafeValue(value, seen) {
+        if (value === null || typeof value !== 'object') {
+            return value;
+        }
+        if (value instanceof Error) {
+            return { name: value.name, message: value.message, stack: value.stack };
+        }
+        // Date has no own enumerable keys, so the walk below would collapse it to {}.
+        if (value instanceof Date) {
+            return value.toISOString();
+        }
+        if (seen.has(value)) {
+            return '[Circular]';
+        }
+        seen.add(value);
+        if (Array.isArray(value)) {
+            return value.map((item) => toSafeValue(item, seen));
+        }
+        const plain = {};
+        for (const key of Object.keys(value)) {
+            if (key === 'toJSON') continue;
+            try {
+                plain[key] = toSafeValue(value[key], seen);
+            } catch (e) {
+                plain[key] = '[Unreadable]';
+            }
+        }
+        return plain;
+    }
+
+    // Helper to safely stringify values
+    function safeStringify(obj) {
+        return JSON.stringify(toSafeValue(obj, new WeakSet()));
+    }
+
+    // Normalize log type for consistency (e.g., 'warn' to 'warning')
+    function normalizeType(type) {
+        return type === 'warn' ? 'warning' : type;
+    }
+
+    // Determine if a log type should be captured based on configured levels
+    function shouldCapture(type) {
+        return captureTypes.includes(normalizeType(type));
+    }
+
+    // Batch and send logs
+    function flushLogs() {
+        if (logQueue.length === 0) return;
+
+        const batch = logQueue.splice(0, logQueue.length);
+
+        fetch(ENDPOINT, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ logs: batch })
+        }).catch(err => {
+            // Silently fail to avoid infinite loops
+            originalConsole.error('Failed to send logs:', err);
+        });
+    }
+
+    // Debounced flush (100ms)
+    function scheduleFlush() {
+        if (flushTimeout) clearTimeout(flushTimeout);
+        flushTimeout = setTimeout(flushLogs, 100);
+    }
+
+    // Intercept console methods
+    ['log', 'debug', 'info', 'error', 'warn', 'table'].forEach(method => {
+        console[method] = function(...args) {
+            // Call original method
+            originalConsole[method].apply(console, args);
+
+            // Capture log data
+            try {
+                if (!shouldCapture(method)) {
+                    return;
+                }
+
+                logQueue.push({
+                    type: method,
+                    timestamp: new Date().toISOString(),
+                    data: args.map(arg => {
+                        try {
+                            return typeof arg === 'object' ? JSON.parse(safeStringify(arg)) : arg;
+                        } catch (e) {
+                            return String(arg);
+                        }
+                    }),
+                    url: window.location.href,
+                    userAgent: navigator.userAgent
+                });
+
+                scheduleFlush();
+            } catch (e) {
+                // Fail silently
+            }
+        };
+    });
+
+    // Global error handlers for uncaught errors
+    const originalOnError = window.onerror;
+    window.onerror = function boostErrorHandler(errorMsg, url, lineNumber, colNumber, error) {
+        try {
+            if (shouldCapture('error')) {
+                logQueue.push({
+                    type: 'uncaught_error',
+                    timestamp: new Date().toISOString(),
+                    data: [{
+                        message: errorMsg,
+                        filename: url,
+                        lineno: lineNumber,
+                        colno: colNumber,
+                        error: error ? {
+                            name: error.name,
+                            message: error.message,
+                            stack: error.stack
+                        } : null
+                    }],
+                    url: window.location.href,
+                    userAgent: navigator.userAgent
+                });
+
+                scheduleFlush();
+            }
+
+        } catch (e) {
+            // Fail silently
+        }
+
+        // Call original handler if it exists
+        if (originalOnError && typeof originalOnError === 'function') {
+            return originalOnError(errorMsg, url, lineNumber, colNumber, error);
+        }
+
+        // Let the error continue to propagate
+        return false;
+    }
+    window.addEventListener('error', (event) => {
+        try {
+            if (!shouldCapture('error')) {
+                return false;
+            }
+
+            logQueue.push({
+                type: 'window_error',
+                timestamp: new Date().toISOString(),
+                data: [{
+                    message: event.message,
+                    filename: event.filename,
+                    lineno: event.lineno,
+                    colno: event.colno,
+                    error: event.error ? {
+                        name: event.error.name,
+                        message: event.error.message,
+                        stack: event.error.stack
+                    } : null
+                }],
+                url: window.location.href,
+                userAgent: navigator.userAgent
+            });
+
+            scheduleFlush();
+        } catch (e) {
+            // Fail silently
+        }
+
+        // Let the error continue to propagate
+        return false;
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+        try {
+            if (!shouldCapture('error')) {
+                return false;
+            }
+
+            logQueue.push({
+                type: 'error',
+                timestamp: new Date().toISOString(),
+                data: [{
+                    message: 'Unhandled Promise Rejection',
+                    reason: toSafeValue(event.reason, new WeakSet())
+                }],
+                url: window.location.href,
+                userAgent: navigator.userAgent
+            });
+
+            scheduleFlush();
+        } catch (e) {
+            // Fail silently
+        }
+
+        // Let the rejection continue to propagate
+        return false;
+    });
+
+    // Flush on page unload
+    window.addEventListener('beforeunload', () => {
+        if (logQueue.length > 0) {
+            navigator.sendBeacon(ENDPOINT, JSON.stringify({ logs: logQueue }));
+        }
+    });
+})();
+</script>
+</head>
+    <body class="font-sans antialiased sik-auth-page">
+        <main class="sik-auth-shell">
+            <aside class="sik-auth-visual" aria-label="Kegiatan Sekolah Islam Kebangsaan">
+                <a class="sik-auth-visual-brand" href="http://localhost">
+                    <img src="http://localhost/images/logo-fst.png" alt="Logo Fakultas Sains dan Teknologi">
+                    <span><strong>SIKVERSE</strong><small>Fakultas Sains &amp; Teknologi</small></span>
+                </a>
+            </aside>
+
+            <section class="sik-auth-panel" aria-label="Akun SIKVERSE">
+                <div class="sik-auth-content">
+                    <div class="sik-login-card">
+        <a class="sik-login-brand" href="http://localhost">
+            <img src="http://localhost/images/logo-fst.png" alt="Logo Fakultas Sains dan Teknologi">
+            <span><strong>SIKVERSE</strong><small>Fakultas Sains &amp; Teknologi</small></span>
+        </a>
+
+        <header class="sik-login-heading">
+            <h2>Buat kata sandi baru</h2>
+            <p>Gunakan kata sandi baru untuk akun Anda.</p>
+        </header>
+
+        <form method="POST" action="http://localhost/reset-password" class="sik-login-form">
+            <input type="hidden" name="_token" value="708teNUxpXR1dOqshbyTzhMIr9FREuKF8FotyzaA" autocomplete="off">            <input type="hidden" name="token" value="dummy-token">
+            <div class="sik-login-field">
+                <label class="sik-login-label" for="email">Alamat email</label>
+                <input class="sik-login-control" id="email" type="email" name="email" value="" required autofocus autocomplete="email">
+                            </div>
+            <div class="sik-login-field">
+                <label class="sik-login-label" for="password">Kata sandi baru</label>
+                <input class="sik-login-control" id="password" type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="Masukkan kata sandi baru">
+                            </div>
+            <div class="sik-login-field">
+                <label class="sik-login-label" for="password_confirmation">Konfirmasi kata sandi</label>
+                <input class="sik-login-control" id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password" placeholder="Ulangi kata sandi baru">
+                            </div>
+            <button class="sik-login-submit" type="submit">Simpan kata sandi</button>
+        </form>
+    </div>
+                </div>
+            </section>
+        </main>
+        <script src="http://localhost/js/auth-password-toggle.js?v=1794667330" defer></script>
+    </body>
+</html>

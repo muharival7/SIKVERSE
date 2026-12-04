@@ -17,8 +17,8 @@ if ($role === \App\Enums\UserRole::Admin) {
         // Menu baru
         ['label' => 'Kelola Status Kelulusan', 'route' => 'kelulusan-sik.index', 'matches' => ['kelulusan-sik.*'], 'icon' => 'report'],
 
-        ['label' => 'Data Dosen', 'route' => 'users.index', 'matches' => ['users.*'], 'icon' => 'users'],
-        ['label' => 'Rekap Absensi Dosen', 'route' => 'rekap-absensi-dosen.index', 'matches' => ['rekap-absensi-dosen.*'], 'icon' => 'report'],
+        ['label' => 'Data Instruktur', 'route' => 'users.index', 'matches' => ['users.*'], 'icon' => 'users'],
+        ['label' => 'Rekap Absensi Instruktur', 'route' => 'rekap-absensi-dosen.index', 'matches' => ['rekap-absensi-dosen.*'], 'icon' => 'report'],
         ['label' => 'Kelola Kegiatan', 'route' => 'kegiatan.index', 'matches' => ['kegiatan.*'], 'icon' => 'book'],
         ['label' => 'Kelola Pertemuan', 'route' => 'pertemuan.index', 'matches' => ['pertemuan.*'], 'icon' => 'calendar'],
         ['label' => 'Rekap Absensi', 'route' => 'rekap-kehadiran-sik.index', 'matches' => ['rekap-kehadiran-sik.*'], 'icon' => 'report'],
@@ -49,11 +49,7 @@ if ($role === \App\Enums\UserRole::Admin) {
         </button>
 
         <a class="sik-brand" href="{{ route('dashboard') }}" aria-label="SIKVERSE, Dashboard">
-            <img src="{{ asset('images/logo-fst.png') }}" alt="" width="48" height="48">
-            <span class="sik-brand-copy">
-                <strong>SIKVERSE</strong>
-                <small>Fakultas Sains &amp; Teknologi</small>
-            </span>
+            <img src="{{ asset('images/fst-header-component.png') }}" alt="SIKVERSE, Fakultas Sains &amp; Teknologi" class="sik-header-art">
         </a>
 
         <div class="sik-user-chip" aria-label="Pengguna {{ $user->name }}">
@@ -105,16 +101,13 @@ if ($role === \App\Enums\UserRole::Admin) {
         <script src="{{ asset('js/app-sidebar.js') }}" defer></script>
     @endpush
 @else
-<nav class="navbar navbar-light shadow-sm sd-app-navbar">
-    <div class="container d-flex justify-content-between align-items-center">
-        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="{{ route('dashboard') }}" aria-label="SIKVERSE, Dashboard">
-            <img src="{{ asset('images/logo-fst.png') }}" alt="" width="44" height="44" class="sd-navbar-logo">
-            <span><strong>SIKVERSE</strong><small>Fakultas Sains &amp; Teknologi</small></span>
-        </a>
-        <div class="sd-app-user" aria-label="{{ $role?->label() }}">
-            <span class="sd-app-user-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
-            <span><strong>{{ $role?->label() }}</strong><small>{{ $user->name }}</small></span>
-        </div>
+<nav class="sd-app-navbar">
+    <a class="sd-app-header-brand" href="{{ route('dashboard') }}" aria-label="SIKVERSE, Dashboard">
+        <img src="{{ asset('images/fst-header-component.png') }}" alt="SIKVERSE, Fakultas Sains &amp; Teknologi" class="sd-app-header-art">
+    </a>
+    <div class="sd-app-user" aria-label="{{ $role?->label() }}">
+        <span class="sd-app-user-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
+        <span><strong>{{ $role?->label() }}</strong><small>{{ $user->name }}</small></span>
     </div>
 </nav>
 @endif

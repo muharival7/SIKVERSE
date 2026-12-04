@@ -150,10 +150,12 @@ class AttendanceAuthorizationService
 
     /**
      * Otorisasi pengelolaan satu pertemuan. Input absensi dibuka untuk seluruh
-     * kelompok aktif melalui authorize(), tetapi penandaan selesai dan aksi
-     * pengelolaan lainnya tetap pada pemilik kelompok, Dosen pengganti yang
-     * ditunjuk, atau Admin. Untuk kegiatan bersama yang tanpa kelompok host,
-     * yang berwenang adalah Dosen pengganti yang ditunjuk atau Admin.
+     * kelompok aktif melalui authorize(), tetapi aksi pengelolaan lain tetap
+     * pada pemilik kelompok, Dosen pengganti yang ditunjuk, atau Admin.
+     * Penandaan selesai pertemuan reguler memiliki otorisasi terpisah melalui
+     * authorizePertemuanCompletion(). Untuk kegiatan bersama yang tanpa
+     * kelompok host, yang berwenang adalah Dosen pengganti yang ditunjuk atau
+     * Admin.
      */
     public function authorizePertemuanAccess(Pertemuan $pertemuan, ?InfrastrukturSik $instruktur): void
     {
@@ -201,16 +203,64 @@ class AttendanceAuthorizationService
         $isAssigned = (int) $targetGroup->instruktur_id === (int) $instruktur->id
             || (int) $pertemuan->instruktur_pengganti_id === (int) $instruktur->id;
 
-        abort_unless($isAssigned, 403, 'Anda tidak berwenang menginput kehadiran pertemuan ini.');
+        abort_unless($isAssigned, 403, 'Anda tidak berwenang mengelola pertemuan ini.');
+    }
+
+    /**
+     * Otorisasi penandaan pertemuan reguler sebagai Terlaksana. Semua
+     * instruktur aktif boleh menandai pertemuan kelompok reguler mana pun
+     * yang valid, tanpa syarat pemilik kelompok atau instruktur pengganti.
+     * Kegiatan bersama/Rabu Mengaji tetap dibatasi ke instruktur pengganti
+     * yang ditugaskan atau Admin.
+     */
+    public function authorizePertemuanCompletion(Pertemuan $pertemuan, ?InfrastrukturSik $instruktur): void
+    {
+        if ($pertemuan->status === 'Dibatalkan') {
+            throw ValidationException::withMessages([
+                'pertemuan_id' => 'Pertemuan yang dibatalkan tidak dapat ditandai selesai.',
+            ]);
+        }
+
+        $this->assertActiveInstructor($instruktur);
+
+        $kegiatan = $pertemuan->kegiatan;
+
+        if (! $kegiatan instanceof Kegiatan) {
+            throw ValidationException::withMessages([
+                'pertemuan_id' => 'Kegiatan pertemuan tidak ditemukan.',
+            ]);
+        }
+
+        if ($this->isSharedActivity($kegiatan)) {
+            $this->assertSharedActivityShape($kegiatan, $pertemuan);
+            $this->assertSharedPertemuanAssignedToInstructor($pertemuan, $instruktur);
+
+            return;
+        }
+
+        $targetGroup = $pertemuan->kelompokHost ?? $kegiatan->kelompok;
+
+        if (! $targetGroup instanceof Kelompok) {
+            throw ValidationException::withMessages([
+                'pertemuan_id' => 'Target kelompok pertemuan belum ditentukan. Isi kelompok host pertemuan atau kelompok kegiatan terlebih dahulu.',
+            ]);
+        }
+
+        if ($targetGroup->status !== 'Aktif') {
+            throw ValidationException::withMessages([
+                'pertemuan_id' => 'Kelompok target pertemuan tidak aktif.',
+            ]);
+        }
     }
 
     /**
      * Otorisasi perubahan tanggal pertemuan. Izin ini sengaja dipisahkan dari
      * authorizePertemuanAccess(): untuk pertemuan reguler, semua instruktur
-     * aktif boleh mengubah tanggal pertemuan pada kelompok aktif mana pun,
-     * sedangkan Tandai Selesai tetap menjadi hak penanggung jawab atau
-     * instruktur pengganti. Untuk pertemuan shared, hanya Admin atau
-     * instruktur pengganti yang ditetapkan yang boleh mengubah tanggal.
+     * aktif boleh mengubah tanggal pertemuan pada kelompok aktif mana pun.
+     * Penandaan selesai pertemuan reguler diotorisasi terpisah melalui
+     * authorizePertemuanCompletion() dan terbuka untuk semua instruktur aktif.
+     * Untuk pertemuan shared, hanya Admin atau instruktur pengganti yang
+     * ditetapkan yang boleh mengubah tanggal.
      *
      * Admin dilewati melalui $instruktur null. Parameter kelompok/periode
      * opsional dipakai untuk menolak manipulasi nilai tersembunyi dari form.
@@ -318,8 +368,6 @@ class AttendanceAuthorizationService
             'Anda tidak berwenang mengakses pertemuan bersama ini.'
         );
     }
-
-
 
     public function assertSharedActivityShape(Kegiatan $kegiatan, Pertemuan $pertemuan): void
     {

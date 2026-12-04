@@ -236,9 +236,10 @@ test('constraint database mencegah duplikasi nilai ujian akhir pada permintaan b
         $exception = $queryException;
     }
 
+    // Verifikasi perilaku constraint, bukan teks nama index yang berbeda
+    // antar driver/varian migrasi. SQLSTATE 23000 = integrity constraint violation.
     expect($exception)->toBeInstanceOf(QueryException::class)
-        ->and(str_contains($exception->getMessage(), 'ujian_kegiatan_id')
-            || str_contains($exception->getMessage(), 'nilai_ujian_santri_kegiatan_unique'))->toBeTrue();
+        ->and((string) $exception->getCode())->toBe('23000');
 
     expect(Nilai::query()
         ->where('santri_id', $fixture['santri']->id)

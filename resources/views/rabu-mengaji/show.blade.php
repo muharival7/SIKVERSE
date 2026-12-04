@@ -39,7 +39,7 @@
                     <div class="fw-semibold">{{ $catatan->anggotaPeriode?->santri?->nama ?? '—' }}</div>
                 </div>
                 <div class="col-sm-6 col-lg-4">
-                    <div class="text-muted small">Nomor induk</div>
+                    <div class="text-muted small">NIM</div>
                     <div class="fw-semibold">{{ $catatan->anggotaPeriode?->santri?->nomor_induk ?? '—' }}</div>
                 </div>
                 <div class="col-sm-6 col-lg-4">

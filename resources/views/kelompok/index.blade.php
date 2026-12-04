@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('content')
 <div class="container py-4 py-lg-5">
- <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4"><div><h1 class="page-title h3 mb-1">Manajemen Kelompok</h1><p class="text-muted mb-0">Kelola kelompok SIK, periode, dan instruktur tetap.</p></div><a href="{{ route('kelompok.create') }}" class="btn btn-primary">+ Tambah Kelompok</a></div>
+ <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4"><div><h1 class="page-title h3 mb-1">Manajemen Kelompok</h1><p class="text-muted mb-0">Kelola kelompok SIK, periode, dan instruktur.</p></div><a href="{{ route('kelompok.create') }}" class="btn btn-primary">+ Tambah Kelompok</a></div>
  @if(session('success'))<div class="alert alert-success alert-dismissible fade show">{{ session('success') }}<button class="btn-close" data-bs-dismiss="alert"></button></div>@endif
  @if(session('error'))<div class="alert alert-danger alert-dismissible fade show">{{ session('error') }}<button class="btn-close" data-bs-dismiss="alert"></button></div>@endif
  @if($errors->any())<div class="alert alert-danger"><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif

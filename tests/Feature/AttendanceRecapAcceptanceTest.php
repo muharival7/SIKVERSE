@@ -119,6 +119,27 @@ function createAcceptanceAttendance(AnggotaPeriodeSik $member, Kegiatan $activit
     }
 }
 
+function createAcceptanceAttendanceForMembers(array $members, Kegiatan $activity, array $statuses): void
+{
+    foreach ($statuses as $index => $status) {
+        $meeting = Pertemuan::query()->create([
+            'kegiatan_id' => $activity->id,
+            'pertemuan_ke' => $index + 1,
+            'tanggal' => now()->startOfYear()->addDays($index)->toDateString(),
+            'status' => 'Terlaksana',
+        ]);
+
+        foreach ($members as $member) {
+            AbsensiSik::query()->create([
+                'anggota_periode_sik_id' => $member->id,
+                'pertemuan_id' => $meeting->id,
+                'metode_absensi' => 'Manual',
+                'status' => $status,
+            ]);
+        }
+    }
+}
+
 function makeAcceptanceAttendanceFixture(array $statuses): array
 {
     $fixture = makeAcceptanceBaseFixture();
@@ -275,8 +296,10 @@ test('ringkasan, tabel, dan export memakai format persentase yang sama', functio
     $statuses = array_merge(array_fill(0, 14, 'Hadir'), ['Izin', 'Sakit']);
     $firstMember = createAcceptanceMember($fixture, $fixture['groupA'], 'Persentase 1');
     $secondMember = createAcceptanceMember($fixture, $fixture['groupA'], 'Persentase 2');
-    createAcceptanceAttendance($firstMember, createAcceptanceActivity($fixture, $fixture['groupA'], 'Persentase A '.$fixture['suffix']), $statuses);
-    createAcceptanceAttendance($secondMember, createAcceptanceActivity($fixture, $fixture['groupA'], 'Persentase B '.$fixture['suffix']), $statuses);
+    $firstActivity = createAcceptanceActivity($fixture, $fixture['groupA'], 'Persentase A '.$fixture['suffix']);
+    $secondActivity = createAcceptanceActivity($fixture, $fixture['groupA'], 'Persentase B '.$fixture['suffix']);
+    createAcceptanceAttendanceForMembers([$firstMember, $secondMember], $firstActivity, $statuses);
+    createAcceptanceAttendanceForMembers([$firstMember, $secondMember], $secondActivity, $statuses);
 
     $filters = ['kelompok_id' => $fixture['groupA']->id];
     $indexResponse = $this->actingAs($fixture['admin'])
@@ -409,7 +432,7 @@ test('kegiatan duplikat tidak membuat nama santri tampil dua kali pada rekap', f
             && $item->jumlah_hadir === 2);
 });
 
-test('kegiatan berbeda tetap tampil sebagai baris terpisah dan diberi label', function () {
+test('kegiatan berbeda digabung menjadi satu baris dengan label semua aktivitas', function () {
     $fixture = makeAcceptanceBaseFixture();
     $member = createAcceptanceMember($fixture, $fixture['groupA'], 'Kegiatan Berbeda');
     $utama = Kegiatan::query()->create([
@@ -433,8 +456,18 @@ test('kegiatan berbeda tetap tampil sebagai baris terpisah dan diberi label', fu
         ->get(route('rekap-kehadiran-sik.index'))
         ->assertOk();
 
-    expect(substr_count($response->getContent(), e($member->santri->nama)))->toBe(2);
+    expect(substr_count($response->getContent(), e($member->santri->nama)))->toBe(1);
     expect($response->getContent())
         ->toContain(e($utama->nama_kegiatan))
         ->toContain(e($mengaji->nama_kegiatan));
+
+    $this->get(route('rekap-kehadiran-sik.detail', [
+        'anggota_periode_sik_id' => $member->id,
+        'kegiatan_id' => $utama->id,
+    ]))
+        ->assertOk()
+        ->assertSee(e($utama->nama_kegiatan))
+        ->assertSee(e($mengaji->nama_kegiatan))
+        ->assertViewHas('item', fn (RekapKehadiranSik $item): bool => $item->total_pertemuan === 2
+            && $item->jumlah_hadir === 2);
 });

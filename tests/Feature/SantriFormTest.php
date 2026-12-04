@@ -17,7 +17,7 @@ test('admin can open consistent santri create and edit forms', function () {
         ->get(route('santris.create'))
         ->assertOk()
         ->assertSee('Formulir Identitas Santri')
-        ->assertSee('Nomor Induk / NIM');
+        ->assertSee('NIM');
 
     $this->get(route('santris.edit', $santri))
         ->assertOk()

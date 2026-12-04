@@ -441,7 +441,7 @@ class NilaiController extends Controller
 
         if ($exists) {
             throw ValidationException::withMessages([
-                'jenis_nilai' => 'Nilai ujian untuk santri, mata pelajaran, semester, dan tahun ajaran ini sudah tersedia. Ubah nilai yang sudah tercatat.',
+                'jenis_nilai' => 'Nilai ujian untuk santri, materi, semester, dan tahun ajaran ini sudah tersedia. Ubah nilai yang sudah tercatat.',
             ]);
         }
     }
@@ -460,7 +460,7 @@ class NilaiController extends Controller
 
         if ($isExamViolation) {
             throw ValidationException::withMessages([
-                'jenis_nilai' => 'Nilai ujian untuk santri, mata pelajaran, semester, dan tahun ajaran ini sudah tersedia. Ubah nilai yang sudah tercatat.',
+                'jenis_nilai' => 'Nilai ujian untuk santri, materi, semester, dan tahun ajaran ini sudah tersedia. Ubah nilai yang sudah tercatat.',
             ]);
         }
 
@@ -471,7 +471,7 @@ class NilaiController extends Controller
 
         if ($isDailyViolation) {
             throw ValidationException::withMessages([
-                'nama_mapel' => 'Nilai untuk mata pelajaran, semester, dan tahun ajaran ini sudah ada. Ubah nilai yang sudah tercatat.',
+                'nama_mapel' => 'Nilai untuk materi, semester, dan tahun ajaran ini sudah ada. Ubah nilai yang sudah tercatat.',
             ]);
         }
 
@@ -593,7 +593,7 @@ class NilaiController extends Controller
 
         if ($exists) {
             throw ValidationException::withMessages([
-                'nama_mapel' => 'Nilai untuk mata pelajaran, semester, dan tahun ajaran ini sudah ada. Ubah nilai yang sudah tercatat.',
+                'nama_mapel' => 'Nilai untuk materi, semester, dan tahun ajaran ini sudah ada. Ubah nilai yang sudah tercatat.',
             ]);
         }
     }

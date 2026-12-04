@@ -64,7 +64,7 @@
                         <tr>
                             <th>No</th>
                             <th>Nama Santri</th>
-                            <th>Nomor Induk</th>
+                            <th>NIM</th>
                             <th>Periode</th>
                             <th>Kelompok</th>
                             <th>Terlaksana</th>

@@ -287,7 +287,7 @@ test('santri baru dengan NIM non-digit ditolak dan NIM berawalan nol tetap tersi
             'jenis_kelamin' => 'Laki-laki',
             'status' => 'Aktif',
         ])
-        ->assertSessionHasErrors('nomor_induk', 'Nomor Induk/NIM hanya boleh berisi angka 0-9.');
+        ->assertSessionHasErrors('nomor_induk', 'NIM hanya boleh berisi angka 0-9.');
 
     $this->assertDatabaseMissing('santris', ['nomor_induk' => 'ABC123']);
 
@@ -335,7 +335,7 @@ test('NIM lama non-digit boleh tetap dipakai tetapi perubahan NIM harus digit', 
             'jenis_kelamin' => $santri->jenis_kelamin,
             'status' => 'Aktif',
         ])
-        ->assertSessionHasErrors('nomor_induk', 'Nomor Induk/NIM hanya boleh berisi angka 0-9.');
+        ->assertSessionHasErrors('nomor_induk', 'NIM hanya boleh berisi angka 0-9.');
 });
 
 test('formulir santri membatasi NIM menjadi input digit', function () {
@@ -347,37 +347,30 @@ test('formulir santri membatasi NIM menjadi input digit', function () {
         ->assertSee('inputmode="numeric"', false)
         ->assertSee('pattern="[0-9]*"', false)
         ->assertSee('maxlength="255"', false)
-        ->assertSee('title="Nomor Induk/NIM hanya boleh berisi angka 0-9."', false);
+        ->assertSee('title="NIM hanya boleh berisi angka 0-9."', false);
 });
 
-test('NIP dosen baru harus digit dan awalan nol tetap tersimpan', function () {
+test('kode instruktur baru dibuat otomatis dan NIP dari request diabaikan', function () {
     config()->set('sik.auth.require_email_verification', false);
     $admin = User::factory()->create(['role' => UserRole::Admin]);
 
     $this->actingAs($admin)
         ->post(route('users.store'), [
-            'name' => 'Dosen NIP Huruf',
-            'email' => 'dosen-huruf@example.test',
+            'name' => 'Dosen Kode Otomatis',
+            'email' => 'dosen-kode-otomatis@example.test',
             'nip' => 'NIP-ABC',
-            'program_studi' => 'Sistem Informasi',
-        ])
-        ->assertSessionHasErrors('nip', 'NIP hanya boleh berisi angka 0-9.');
-
-    $this->assertDatabaseMissing('infrastruktur_siks', ['nip' => 'NIP-ABC']);
-
-    $this->actingAs($admin)
-        ->post(route('users.store'), [
-            'name' => 'Dosen NIP Nol',
-            'email' => 'dosen-nol@example.test',
-            'nip' => '009876',
             'program_studi' => 'Sistem Informasi',
         ])
         ->assertRedirect(route('users.index'));
 
-    $this->assertDatabaseHas('infrastruktur_siks', ['nip' => '009876']);
+    $this->assertDatabaseMissing('infrastruktur_siks', ['nip' => 'NIP-ABC']);
+    $this->assertDatabaseHas('infrastruktur_siks', [
+        'nip' => 'INS-0001',
+        'program_studi' => null,
+    ]);
 });
 
-test('NIP lama non-digit dipertahankan tetapi perubahan NIP harus digit', function () {
+test('kode instruktur lama dengan awalan nol dipertahankan saat edit', function () {
     config()->set('sik.auth.require_email_verification', false);
     $admin = User::factory()->create(['role' => UserRole::Admin]);
     $user = User::factory()->create([
@@ -387,7 +380,8 @@ test('NIP lama non-digit dipertahankan tetapi perubahan NIP harus digit', functi
     InfrastrukturSik::create([
         'user_id' => $user->id,
         'nama' => $user->name,
-        'nip' => 'NIP-LAMA-1',
+        'nip' => '009876',
+        'program_studi' => 'Sistem Informasi',
         'status' => 'Aktif',
     ]);
 
@@ -395,38 +389,28 @@ test('NIP lama non-digit dipertahankan tetapi perubahan NIP harus digit', functi
         ->put(route('users.update', $user), [
             'name' => $user->name,
             'email' => $user->email,
-            'nip' => 'NIP-LAMA-1',
-            'program_studi' => 'Sistem Informasi',
+            'nip' => '123A',
+            'program_studi' => 'Program Studi Baru',
             'status' => 'Aktif',
         ])
         ->assertRedirect(route('users.index'));
 
     $this->assertDatabaseHas('infrastruktur_siks', [
         'user_id' => $user->id,
-        'nip' => 'NIP-LAMA-1',
+        'nip' => '009876',
+        'program_studi' => 'Sistem Informasi',
     ]);
-
-    $this->actingAs($admin)
-        ->put(route('users.update', $user), [
-            'name' => $user->name,
-            'email' => $user->email,
-            'nip' => '123A',
-            'program_studi' => 'Sistem Informasi',
-            'status' => 'Aktif',
-        ])
-        ->assertSessionHasErrors('nip', 'NIP hanya boleh berisi angka 0-9.');
 });
 
-test('formulir dosen membatasi NIP menjadi input digit', function () {
+test('formulir instruktur tidak menyediakan input NIP manual', function () {
     $admin = User::factory()->create(['role' => UserRole::Admin]);
 
     $this->actingAs($admin)
         ->get(route('users.create'))
         ->assertOk()
-        ->assertSee('inputmode="numeric"', false)
-        ->assertSee('pattern="[0-9]*"', false)
-        ->assertSee('maxlength="50"', false)
-        ->assertSee('title="NIP hanya boleh berisi angka 0-9."', false);
+        ->assertSee('name="name"', false)
+        ->assertSee('name="email"', false)
+        ->assertDontSee('name="nip"', false);
 });
 
 test('daftar pertemuan hanya menawarkan instruktur pengganti aktif', function () {

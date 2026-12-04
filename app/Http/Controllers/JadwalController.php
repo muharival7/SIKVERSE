@@ -108,7 +108,7 @@ class JadwalController extends Controller
             )
         ) {
             return back()->withInput()->withErrors([
-                'mata_pelajaran_id' => 'Mata pelajaran dan pengajar tidak dapat diganti setelah ada riwayat kehadiran.',
+                'mata_pelajaran_id' => 'Materi dan pengajar tidak dapat diganti setelah ada riwayat kehadiran.',
             ]);
         }
 

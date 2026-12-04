@@ -97,11 +97,13 @@ class RekapKehadiranSikController extends Controller
         $isAdmin = $user->role === UserRole::Admin;
         $filters = $this->validateFilters($request, $isAdmin);
 
+        // Baris rekap lama bisa terikat ke satu kegiatan; detail tetap
+        // menampilkan seluruh aktivitas sah untuk anggota tersebut.
         return $this->renderDetail(
             $request,
             $filters,
             (int) $rekapKehadiranSik->anggota_periode_sik_id,
-            $rekapKehadiranSik->kegiatan_id === null ? null : (int) $rekapKehadiranSik->kegiatan_id
+            null
         );
     }
 
@@ -122,21 +124,13 @@ class RekapKehadiranSikController extends Controller
             'kegiatan_ids.*' => ['integer', Rule::exists('kegiatan', 'id')],
         ]);
 
-        $kegiatanId = filled($validated['kegiatan_id'] ?? null) ? (int) $validated['kegiatan_id'] : null;
-        $kegiatanIds = collect($validated['kegiatan_ids'] ?? [])
-            ->map(fn ($id): int => (int) $id)
-            ->push($kegiatanId)
-            ->filter(fn ($id): bool => $id > 0)
-            ->unique()
-            ->values()
-            ->all();
-
+        // Parameter kegiatan pada tautan lama tetap diterima untuk kompatibilitas,
+        // tetapi detail selalu merangkum seluruh aktivitas anggota.
         return $this->renderDetail(
             $request,
             $filters,
             (int) $validated['anggota_periode_sik_id'],
-            $kegiatanId,
-            $kegiatanIds === [] ? null : $kegiatanIds
+            null
         );
     }
 
@@ -159,7 +153,7 @@ class RekapKehadiranSikController extends Controller
 
             fwrite($stream, "\xEF\xBB\xBF");
             fputcsv($stream, [
-                'No', 'Nomor Induk', 'Nama Santri', 'Periode', 'Kelompok', 'Kegiatan',
+                'No', 'Nomor Induk', 'Nama Santri', 'Periode', 'Kelompok', 'Aktivitas',
                 'Total Pertemuan', 'Hadir', 'Izin', 'Sakit', 'Alpha', 'Tidak Lengkap',
                 'Persentase Kehadiran', 'Status',
             ]);
@@ -179,7 +173,7 @@ class RekapKehadiranSikController extends Controller
                         $this->spreadsheetSafeCell($santri?->nama ?? ''),
                         $this->spreadsheetSafeCell($anggota?->periode?->nama_periode ?? ''),
                         $this->spreadsheetSafeCell($anggota?->kelompok?->nama_kelompok ?? ''),
-                        $this->spreadsheetSafeCell($item->kegiatan?->nama_kegiatan ?? ''),
+                        $this->spreadsheetSafeCell($item->kegiatan_label ?? ''),
                         (int) $item->total_pertemuan,
                         (int) $item->jumlah_hadir,
                         (int) $item->jumlah_izin,

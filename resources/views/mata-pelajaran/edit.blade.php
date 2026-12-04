@@ -2,7 +2,7 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            Edit Mata Pelajaran
+            Edit Materi
         </h2>
     </x-slot>
 
@@ -12,7 +12,7 @@
             <div class="bg-white shadow-sm sm:rounded-lg p-6">
 
                 <h3 class="text-lg font-bold mb-6">
-                    Form Edit Mata Pelajaran
+                    Form Edit Materi
                 </h3>
 
                 @if ($errors->any())
@@ -32,7 +32,7 @@
 
                     <div class="mb-4">
                         <label class="block font-medium mb-2">
-                            Kode Mata Pelajaran
+                            Kode Materi
                         </label>
 
                         <input type="text"
@@ -44,7 +44,7 @@
 
                     <div class="mb-4">
                         <label class="block font-medium mb-2">
-                            Nama Mata Pelajaran
+                            Nama Materi
                         </label>
 
                         <input type="text"

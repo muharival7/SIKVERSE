@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base href="http://127.0.0.1:8765/">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="HsGdRBLcfYvsrGZL2ML0ZCQCwldQtDEOx6L6RDFd">
+
+    <title>Laravel</title>
+
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet">
+
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    
+    <link rel="preload" as="style" href="http://localhost/build/assets/app-DoQdYUgp.css" /><link rel="modulepreload" as="script" href="http://localhost/build/assets/app-RtO928pj.js" /><link rel="stylesheet" href="http://localhost/build/assets/app-DoQdYUgp.css" /><script type="module" src="http://localhost/build/assets/app-RtO928pj.js"></script>        <link rel="stylesheet" href="http://localhost/Css/dashboard.css?v=1794917196">
+
+    <link rel="stylesheet" href="http://localhost/Css/app-shell.css?v=1795951176">
+<script id="browser-logger-active">
+(function() {
+    const ENDPOINT = 'http://localhost/_boost/browser-logs';
+    const logQueue = [];
+    let flushTimeout = null;
+    const captureTypes = ["error","warning","info","log","debug","table"];
+
+    console.log('🔍 Browser logger active (MCP server detected). Posting to: ' + ENDPOINT);
+
+    // Store original console methods
+    const originalConsole = {
+        log: console.log,
+        debug: console.debug,
+        info: console.info,
+        error: console.error,
+        warn: console.warn,
+        table: console.table
+    };
+
+    // Walk own enumerable keys so JSON.stringify cannot auto-invoke a proxy fake toJSON (e.g. Livewire's `$wire`) and fire a real request.
+    function toSafeValue(value, seen) {
+        if (value === null || typeof value !== 'object') {
+            return value;
+        }
+        if (value instanceof Error) {
+            return { name: value.name, message: value.message, stack: value.stack };
+        }
+        // Date has no own enumerable keys, so the walk below would collapse it to {}.
+        if (value instanceof Date) {
+            return value.toISOString();
+        }
+        if (seen.has(value)) {
+            return '[Circular]';
+        }
+        seen.add(value);
+        if (Array.isArray(value)) {
+            return value.map((item) => toSafeValue(item, seen));
+        }
+        const plain = {};
+        for (const key of Object.keys(value)) {
+            if (key === 'toJSON') continue;
+            try {
+                plain[key] = toSafeValue(value[key], seen);
+            } catch (e) {
+                plain[key] = '[Unreadable]';
+            }
+        }
+        return plain;
+    }
+
+    // Helper to safely stringify values
+    function safeStringify(obj) {
+        return JSON.stringify(toSafeValue(obj, new WeakSet()));
+    }
+
+    // Normalize log type for consistency (e.g., 'warn' to 'warning')
+    function normalizeType(type) {
+        return type === 'warn' ? 'warning' : type;
+    }
+
+    // Determine if a log type should be captured based on configured levels
+    function shouldCapture(type) {
+        return captureTypes.includes(normalizeType(type));
+    }
+
+    // Batch and send logs
+    function flushLogs() {
+        if (logQueue.length === 0) return;
+
+        const batch = logQueue.splice(0, logQueue.length);
+
+        fetch(ENDPOINT, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ logs: batch })
+        }).catch(err => {
+            // Silently fail to avoid infinite loops
+            originalConsole.error('Failed to send logs:', err);
+        });
+    }
+
+    // Debounced flush (100ms)
+    function scheduleFlush() {
+        if (flushTimeout) clearTimeout(flushTimeout);
+        flushTimeout = setTimeout(flushLogs, 100);
+    }
+
+    // Intercept console methods
+    ['log', 'debug', 'info', 'error', 'warn', 'table'].forEach(method => {
+        console[method] = function(...args) {
+            // Call original method
+            originalConsole[method].apply(console, args);
+
+            // Capture log data
+            try {
+                if (!shouldCapture(method)) {
+                    return;
+                }
+
+                logQueue.push({
+                    type: method,
+                    timestamp: new Date().toISOString(),
+                    data: args.map(arg => {
+                        try {
+                            return typeof arg === 'object' ? JSON.parse(safeStringify(arg)) : arg;
+                        } catch (e) {
+                            return String(arg);
+                        }
+                    }),
+                    url: window.location.href,
+                    userAgent: navigator.userAgent
+                });
+
+                scheduleFlush();
+            } catch (e) {
+                // Fail silently
+            }
+        };
+    });
+
+    // Global error handlers for uncaught errors
+    const originalOnError = window.onerror;
+    window.onerror = function boostErrorHandler(errorMsg, url, lineNumber, colNumber, error) {
+        try {
+            if (shouldCapture('error')) {
+                logQueue.push({
+                    type: 'uncaught_error',
+                    timestamp: new Date().toISOString(),
+                    data: [{
+                        message: errorMsg,
+                        filename: url,
+                        lineno: lineNumber,
+                        colno: colNumber,
+                        error: error ? {
+                            name: error.name,
+                            message: error.message,
+                            stack: error.stack
+                        } : null
+                    }],
+                    url: window.location.href,
+                    userAgent: navigator.userAgent
+                });
+
+                scheduleFlush();
+            }
+
+        } catch (e) {
+            // Fail silently
+        }
+
+        // Call original handler if it exists
+        if (originalOnError && typeof originalOnError === 'function') {
+            return originalOnError(errorMsg, url, lineNumber, colNumber, error);
+        }
+
+        // Let the error continue to propagate
+        return false;
+    }
+    window.addEventListener('error', (event) => {
+        try {
+            if (!shouldCapture('error')) {
+                return false;
+            }
+
+            logQueue.push({
+                type: 'window_error',
+                timestamp: new Date().toISOString(),
+                data: [{
+                    message: event.message,
+                    filename: event.filename,
+                    lineno: event.lineno,
+                    colno: event.colno,
+                    error: event.error ? {
+                        name: event.error.name,
+                        message: event.error.message,
+                        stack: event.error.stack
+                    } : null
+                }],
+                url: window.location.href,
+                userAgent: navigator.userAgent
+            });
+
+            scheduleFlush();
+        } catch (e) {
+            // Fail silently
+        }
+
+        // Let the error continue to propagate
+        return false;
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+        try {
+            if (!shouldCapture('error')) {
+                return false;
+            }
+
+            logQueue.push({
+                type: 'error',
+                timestamp: new Date().toISOString(),
+                data: [{
+                    message: 'Unhandled Promise Rejection',
+                    reason: toSafeValue(event.reason, new WeakSet())
+                }],
+                url: window.location.href,
+                userAgent: navigator.userAgent
+            });
+
+            scheduleFlush();
+        } catch (e) {
+            // Fail silently
+        }
+
+        // Let the rejection continue to propagate
+        return false;
+    });
+
+    // Flush on page unload
+    window.addEventListener('beforeunload', () => {
+        if (logQueue.length > 0) {
+            navigator.sendBeacon(ENDPOINT, JSON.stringify({ logs: logQueue }));
+        }
+    });
+})();
+</script>
+</head>
+
+<body class="font-sans antialiased">
+
+    
+    <div class="min-h-screen sik-has-fixed-logout ">
+
+        <nav class="navbar navbar-light shadow-sm sd-app-navbar">
+    <div class="container d-flex justify-content-between align-items-center">
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="http://localhost/dashboard" aria-label="SIKVERSE, Dashboard">
+            <img src="http://localhost/images/logo-fst.png" alt="" width="44" height="44" class="sd-navbar-logo">
+            <span><strong>SIKVERSE</strong><small>Fakultas Sains &amp; Teknologi</small></span>
+        </a>
+        <div class="sd-app-user" aria-label="Santri">
+            <span class="sd-app-user-avatar" aria-hidden="true">A</span>
+            <span><strong>Santri</strong><small>Ahmad Rizki</small></span>
+        </div>
+    </div>
+</nav>
+
+        <main class="">
+            
+                            <div class="container py-4 py-lg-5 sik-dashboard sd-santri-dashboard">
+    
+    <section class="sd-welcome" aria-labelledby="sd-welcome-title">
+        <div class="sd-welcome-copy">
+            <span class="sd-eyebrow">SIKVERSE · SEKOLAH ISLAM KEBANGSAAN</span>
+            <h1 id="sd-welcome-title">Selamat datang, Ahmad Rizki</h1>
+            <p>Semoga hari ini menjadi langkah baik untuk ke depannya. Pantau kehadiran dan progres SIK kamu dari satu tempat.</p>
+        </div>
+
+        <div class="sd-profile-summary" aria-label="Informasi peserta">
+            <span class="sd-profile-chip">
+                <span class="sd-chip-label">Nomor induk</span>
+                <strong>SIK001</strong>
+            </span>
+            <span class="sd-profile-chip">
+                <span class="sd-chip-label">Periode aktif</span>
+                <strong>ganjil_2026</strong>
+            </span>
+            <span class="sd-profile-chip">
+                <span class="sd-chip-label">Kelompok</span>
+                <strong>sistem informasi</strong>
+            </span>
+        </div>
+    </section>
+
+    <div class="row g-4 mt-1">
+        <section class="col-12 col-xl-7" aria-labelledby="sd-attendance-title">
+            <div class="sd-card sd-attendance-card h-100">
+                <div class="sd-card-heading">
+                    <div>
+                        <span class="sd-section-kicker">KEHADIRAN SIK</span>
+                        <h2 id="sd-attendance-title">Riwayat dan persentase kehadiran</h2>
+                    </div>
+                    <a class="sd-text-link" href="http://localhost/absensi-saya">Lihat rekap <svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M7 17 17 7M8 7h9v9" />
+            </svg>
+</a>
+                </div>
+
+                <div class="sd-attendance-overview">
+                    <div class="sd-attendance-ring-wrap">
+                        <div class="sd-attendance-ring" role="img" aria-label="Persentase kehadiran 50%" style="--attendance-value: 50%;">
+                            <div class="sd-ring-center">
+                                <strong>50%</strong>
+                                <span>Kehadiran</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sd-status-summary" aria-label="Rincian status absensi">
+                                                    <div class="sd-status-item">
+                                <span class="sd-status-name"><i class="sd-status-dot present" aria-hidden="true"></i>Hadir</span>
+                                <strong>1</strong>
+                            </div>
+                                                    <div class="sd-status-item">
+                                <span class="sd-status-name"><i class="sd-status-dot permission" aria-hidden="true"></i>Izin</span>
+                                <strong>0</strong>
+                            </div>
+                                                    <div class="sd-status-item">
+                                <span class="sd-status-name"><i class="sd-status-dot sick" aria-hidden="true"></i>Sakit</span>
+                                <strong>0</strong>
+                            </div>
+                                                    <div class="sd-status-item">
+                                <span class="sd-status-name"><i class="sd-status-dot absent" aria-hidden="true"></i>Alpha</span>
+                                <strong>0</strong>
+                            </div>
+                                                                    </div>
+                </div>
+
+                <div class="sd-recent-heading">
+                    <div>
+                        <h3>Rekap kehadiran terbaru</h3>
+                        <p>1 catatan pada periode yang dipilih</p>
+                    </div>
+                </div>
+
+                <div class="table-responsive sd-table-wrap">
+                    <table class="sd-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Tanggal</th>
+                                <th scope="col">Kegiatan / pertemuan</th>
+                                <th scope="col">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                                                                                            <tr>
+                                    <td>30/11/2026</td>
+                                    <td>
+                                        <strong>teknologi</strong>
+                                        <span class="sd-row-subtitle">Pertemuan 5</span>
+                                    </td>
+                                    <td><span class="sd-status-pill present">Hadir</span></td>
+                                </tr>
+                                                    </tbody>
+                    </table>
+                </div>
+
+                                    <div class="sd-activity-recaps">
+                        <h3>Ringkasan per kegiatan</h3>
+                        <div class="sd-activity-list">
+                                                            <div class="sd-activity-row">
+                                    <div class="sd-activity-copy">
+                                        <strong>teknologi</strong>
+                                        <span>
+                                            1 Hadir · 0 Izin · 0 Sakit · 0 Alpha dari 2 Terlaksana
+                                        </span>
+                                        <em class="sd-recap-state ">
+                                            50%
+                                        </em>
+                                    </div>
+                                    <div class="sd-activity-progress" role="img" aria-label="50% kehadiran">
+                                        <span style="width: 50%"></span>
+                                    </div>
+                                    <strong class="sd-activity-percent">50%</strong>
+                                </div>
+                                                            <div class="sd-activity-row">
+                                    <div class="sd-activity-copy">
+                                        <strong>rabu mengaji</strong>
+                                        <span>
+                                            0 Hadir · 0 Izin · 0 Sakit · 0 Alpha dari 1 Terlaksana
+                                        </span>
+                                        <em class="sd-recap-state ">
+                                            Belum Ada Data Kehadiran
+                                        </em>
+                                    </div>
+                                    <div class="sd-activity-progress" role="img" aria-label="Belum Ada Data Kehadiran kehadiran">
+                                        <span style="width: 0%"></span>
+                                    </div>
+                                    <strong class="sd-activity-percent">Belum Ada Data Kehadiran</strong>
+                                </div>
+                                                    </div>
+                    </div>
+                
+                <div class="sd-card-footer">
+                    <span>Persentase dihitung dari jumlah Hadir dibanding pertemuan Terlaksana per kegiatan.</span>
+                </div>
+            </div>
+        </section>
+
+        <div class="col-12 col-xl-5">
+            <section class="sd-card sd-graduation-card mb-4" aria-labelledby="sd-graduation-title">
+                <div class="sd-card-heading">
+                    <div>
+                        <span class="sd-section-kicker">PROGRES AKADEMIK</span>
+                        <h2 id="sd-graduation-title">Status kelulusan</h2>
+                    </div>
+                    <span class="sd-graduation-icon"><svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M20 11.5V12a8 8 0 1 1-4.7-7.3" />
+            <path d="m8.5 11.5 3 3L21 5" />
+            </svg>
+</span>
+                </div>
+
+                                <div class="sd-graduation-status success">
+                    <strong>Lulus</strong>
+                    <span>Catatan kelulusan lama: Lulus. Kelayakan ujian: Belum memenuhi ambang kehadiran untuk ujian; kehadiran 33,33% dari pertemuan Terlaksana; ambang 85%.</span>
+                </div>
+                                    <p class="sd-graduation-date">Catatan tersimpan: Lulus · 10 November 2026</p>
+                            </section>
+
+            <section class="sd-card sd-certificate-card" aria-labelledby="sd-certificate-title">
+                <div class="sd-certificate-icon"><svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M6 3.5h12v16l-3-2-3 2-3-2-3 2z" />
+            <circle cx="12" cy="9" r="2.5" />
+            <path d="m10.5 11-1 3 2.5-1 2.5 1-1-3" />
+            </svg>
+</div>
+                <div class="sd-certificate-copy">
+                    <span class="sd-section-kicker">SERTIFIKAT SIK</span>
+                    <h2 id="sd-certificate-title">Sertifikat kamu tersedia</h2>
+                    <p>
+                                                    Nomor 09766 · diterbitkan 10 November 2026.
+                                            </p>
+                                            <p class="small text-muted mb-0">Berkas lama tetap tersedia; status kelulusan mengikuti keputusan Admin terbaru: Lulus.</p>
+                                    </div>
+                                    <a class="sd-button sd-button-green" href="http://localhost/sertifikat-sik/1/download">Unduh sertifikat <svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 3v11m-5-5 5 5 5-5M5 20h14" />
+            </svg>
+</a>
+                            </section>
+        </div>
+    </div>
+
+    <section class="sd-card sd-trend-card sd-trend-card--compact mt-4" aria-labelledby="sd-trend-title">
+        <div class="sd-card-heading">
+            <div>
+                <span class="sd-section-kicker">ANALISIS KEHADIRAN</span>
+                <h2 id="sd-trend-title">Tren kehadiran</h2>
+                <p class="sd-card-description">Persentase kehadiran bulanan berdasarkan absensi yang telah tercatat.</p>
+            </div>
+            <span class="sd-trend-badge"><i aria-hidden="true"></i> Bulanan</span>
+        </div>
+
+        <div class="sd-chart" data-attendance-chart data-chart-size="compact" data-trend-id="attendance-trend-data" role="img" aria-label="Grafik tren persentase kehadiran bulanan">
+            <div class="sd-chart-empty" data-chart-empty  hidden >
+                Grafik akan terbentuk setelah absensi tercatat.
+            </div>
+            <div class="sd-chart-canvas" data-chart-canvas></div>
+        </div>
+        <script type="application/json" id="attendance-trend-data">[{"label":"Nov 2026","persentase":100,"hadir":1,"total":1}]</script>
+        <p class="sd-chart-note">Grafik menunjukkan rasio hadir dari catatan absensi setiap bulan.</p>
+    </section>
+
+</div>
+                    </main>
+
+                    <div class="sik-fixed-logout">
+                <form method="POST" action="http://localhost/logout">
+                    <input type="hidden" name="_token" value="HsGdRBLcfYvsrGZL2ML0ZCQCwldQtDEOx6L6RDFd" autocomplete="off">                    <button class="sd-app-logout" type="submit" aria-label="Keluar dari SIKVERSE">
+                        <svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10" />
+            <path d="M14 16l4-4-4-4M18 12H9" />
+            </svg>
+                        <span>Keluar</span>
+                    </button>
+                </form>
+            </div>
+        
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+        <script src="http://localhost/js/dashboard-charts.js" defer></script>
+
+</body>
+</html>

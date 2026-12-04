@@ -7,7 +7,7 @@
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white shadow-sm sm:rounded-lg p-6">
                 <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div><dt class="font-semibold">Mata Pelajaran</dt><dd>{{ $jadwal->mataPelajaran?->nama_mapel ?? '—' }}</dd></div>
+                    <div><dt class="font-semibold">Materi</dt><dd>{{ $jadwal->mataPelajaran?->nama_mapel ?? '—' }}</dd></div>
                     <div><dt class="font-semibold">Instruktur</dt><dd>{{ $jadwal->infrastrukturSik?->nama ?? '—' }}</dd></div>
                     <div><dt class="font-semibold">Hari</dt><dd>{{ $jadwal->hari }}</dd></div>
                     <div><dt class="font-semibold">Waktu</dt><dd>{{ substr($jadwal->waktu_mulai, 0, 5) }}–{{ substr($jadwal->waktu_selesai, 0, 5) }}</dd></div>

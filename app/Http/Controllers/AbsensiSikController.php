@@ -7,6 +7,7 @@ use App\Models\AbsensiSik;
 use App\Models\AnggotaPeriodeSik;
 use App\Models\InfrastrukturSik;
 use App\Models\Kegiatan;
+use App\Models\Kelompok;
 use App\Models\PeriodeSik;
 use App\Models\Pertemuan;
 use App\Models\RekapKehadiranSik;
@@ -68,22 +69,13 @@ class AbsensiSikController extends Controller
             }
         };
 
-        $absensiQuery = AbsensiSik::with([
-            'pertemuan.kegiatan.periode',
-            'pertemuan.kegiatan.kelompok.periode',
-            'pertemuan.kelompokHost.periode',
-            'anggotaPeriode.periode',
-            'anggotaPeriode.kelompok.periode',
-            'anggotaPeriode.santri',
-        ])
-            ->whereHas('anggotaPeriode.kelompok', $scopeActiveGroup)
-            ->latest();
+        $anggotaQuery = AnggotaPeriodeSik::with(['santri', 'kelompok.periode', 'periode'])
+            ->where('status', 'Aktif')
+            ->whereHas('kelompok', $scopeActiveGroup)
+            ->orderBy('id');
 
         if ($selectedPeriodeId !== null) {
-            $absensiQuery->whereHas(
-                'anggotaPeriode',
-                fn ($query) => $query->where('periode_sik_id', $selectedPeriodeId)
-            );
+            $anggotaQuery->where('periode_sik_id', $selectedPeriodeId);
         }
 
         $pertemuanQuery = Pertemuan::with(['kegiatan.periode', 'kegiatan.kelompok', 'kelompokHost'])
@@ -130,15 +122,6 @@ class AbsensiSikController extends Controller
             });
         }
 
-        $anggotaQuery = AnggotaPeriodeSik::with(['santri', 'kelompok.periode', 'periode'])
-            ->where('status', 'Aktif')
-            ->whereHas('kelompok', $scopeActiveGroup)
-            ->orderBy('id');
-
-        if ($selectedPeriodeId !== null) {
-            $anggotaQuery->where('periode_sik_id', $selectedPeriodeId);
-        }
-
         $search = trim((string) $request->query('q', ''));
         $foundSantri = collect();
 
@@ -148,7 +131,6 @@ class AbsensiSikController extends Controller
                     ->orWhere('nomor_induk', 'like', '%'.$search.'%');
             };
 
-            $absensiQuery->whereHas('anggotaPeriode.santri', $searchSantri);
             $anggotaQuery->whereHas('santri', $searchSantri);
 
             $foundSantriQuery = AnggotaPeriodeSik::query()
@@ -171,10 +153,6 @@ class AbsensiSikController extends Controller
         }
 
         if ($selectedGroupIds !== []) {
-            $absensiQuery->whereHas(
-                'anggotaPeriode.kelompok',
-                fn ($query) => $query->whereIn('id', $selectedGroupIds)
-            );
             $anggotaQuery->whereIn('kelompok_id', $selectedGroupIds);
             $pertemuanQuery->where(function ($query) use ($selectedGroupIds): void {
                 $query->whereIn('kelompok_host_id', $selectedGroupIds)
@@ -190,22 +168,108 @@ class AbsensiSikController extends Controller
         }
 
         $pertemuan = $pertemuanQuery->get();
-        $completablePertemuanIds = $isAdmin
-            ? $pertemuan->modelKeys()
-            : $this->completablePertemuanIds($pertemuan, $instruktur);
+
+        $anggota = (clone $anggotaQuery)->get();
+        $daftarKehadiran = $anggotaQuery->paginate(15)->withQueryString();
+        $totalPertemuan = $this->attendanceRecapService->totalPertemuanForAnggota(
+            $daftarKehadiran->getCollection()
+        );
 
         return view('absensi-sik.index', [
-            'absensi' => $absensiQuery->paginate(15)->withQueryString(),
+            'daftarKehadiran' => $daftarKehadiran,
+            'totalPertemuan' => $totalPertemuan,
             'pertemuan' => $pertemuan,
-            'anggota' => $anggotaQuery->get(),
+            'anggota' => $anggota,
             'kelompoks' => $availableGroups,
             'periodes' => $periodes,
             'selectedPeriodeId' => $selectedPeriodeId,
             'search' => $search,
             'foundSantri' => $foundSantri,
             'selectedGroupIds' => $selectedGroupIds,
-            'completablePertemuanIds' => $completablePertemuanIds,
             'isAdmin' => $isAdmin,
+        ]);
+    }
+
+    public function detail(Request $request, AnggotaPeriodeSik $anggotaPeriodeSik): View
+    {
+        $isAdmin = $request->user()->role === UserRole::Admin;
+        $instruktur = $isAdmin ? null : $request->user()->infrastrukturSik;
+        abort_if(! $isAdmin && ! ($instruktur instanceof InfrastrukturSik), 403);
+
+        $anggotaPeriodeSik->loadMissing(['santri', 'kelompok.periode', 'periode']);
+
+        $selectedPeriodeId = $request->integer('periode_sik_id') ?: null;
+        $availableGroups = $this->instructorKelompokService->activeKelompoks($selectedPeriodeId);
+        $selectedGroupIds = $this->instructorKelompokService->resolveSelectedGroupIds(
+            $request->query('kelompok_id', []),
+            $availableGroups->pluck('id')
+        );
+
+        abort_unless($anggotaPeriodeSik->status === 'Aktif', 404);
+        abort_unless(
+            $anggotaPeriodeSik->kelompok instanceof Kelompok
+                && $anggotaPeriodeSik->kelompok->status === 'Aktif',
+            404
+        );
+
+        if ($selectedPeriodeId !== null) {
+            abort_unless((int) $anggotaPeriodeSik->periode_sik_id === $selectedPeriodeId, 404);
+        }
+
+        if ($selectedGroupIds !== []) {
+            abort_unless(
+                in_array((int) $anggotaPeriodeSik->kelompok_id, $selectedGroupIds, true),
+                404
+            );
+        }
+
+        $riwayat = AbsensiSik::query()
+            ->with([
+                'pertemuan.kegiatan.periode',
+                'pertemuan.kegiatan.kelompok.periode',
+                'pertemuan.kelompokHost.periode',
+            ])
+            ->join('pertemuan', 'pertemuan.id', '=', 'absensi_sik.pertemuan_id')
+            ->where('absensi_sik.anggota_periode_sik_id', $anggotaPeriodeSik->id)
+            ->orderBy('pertemuan.tanggal')
+            ->orderBy('pertemuan.pertemuan_ke')
+            ->orderBy('pertemuan.id')
+            ->orderBy('absensi_sik.id')
+            ->select('absensi_sik.*')
+            ->get();
+
+        $metric = $this->attendanceRecapService->calculateForAnggota((int) $anggotaPeriodeSik->id);
+        $persentaseDisplay = $metric['tersedia']
+            && $metric['status'] !== AttendanceRecapService::STATUS_NO_ATTENDANCE
+            ? $this->attendanceRecapService->formatPercentage(
+                $metric['persentase'] === null ? null : (float) $metric['persentase']
+            ).'%'
+            : (string) $metric['status'];
+
+        $meetingsForActions = $riwayat
+            ->pluck('pertemuan')
+            ->filter(fn ($pertemuan): bool => $pertemuan instanceof Pertemuan && $pertemuan->status !== 'Dibatalkan')
+            ->unique('id')
+            ->values();
+
+        $completablePertemuanIds = $isAdmin
+            ? $meetingsForActions->pluck('id')->all()
+            : $this->completablePertemuanIds($meetingsForActions, $instruktur);
+
+        $backQuery = array_filter([
+            'q' => trim((string) $request->query('q', '')) ?: null,
+            'periode_sik_id' => $selectedPeriodeId,
+            'kelompok_id' => $selectedGroupIds === [] ? null : $selectedGroupIds,
+        ], fn ($value): bool => $value !== null);
+
+        return view('absensi-sik.detail', [
+            'anggotaPeriodeSik' => $anggotaPeriodeSik,
+            'riwayat' => $riwayat,
+            'metric' => $metric,
+            'persentaseDisplay' => $persentaseDisplay,
+            'completablePertemuanIds' => $completablePertemuanIds,
+            'backQuery' => $backQuery,
+            'minimumPercentage' => $this->attendanceRecapService->minimumPercentage(),
         ]);
     }
 
@@ -368,7 +432,7 @@ class AbsensiSikController extends Controller
         $pertemuan->load(['kegiatan.kelompok', 'kelompokHost']);
         $instruktur = $this->currentInstructor($request);
         $this->ensureSharedPertemuanVisibleToInstructor($pertemuan, $instruktur);
-        $this->attendanceAuthorizationService->authorizePertemuanAccess($pertemuan, $instruktur);
+        $this->attendanceAuthorizationService->authorizePertemuanCompletion($pertemuan, $instruktur);
 
         if ($pertemuan->status === 'Terlaksana') {
             return redirect()->route('absensi-sik.index')
@@ -468,46 +532,43 @@ class AbsensiSikController extends Controller
     }
 
     /**
-     * Daftar pertemuan yang boleh ditandai selesai. Izin Ubah Tanggal sengaja
-     * tidak memakai daftar ini karena terbuka untuk semua instruktur aktif.
+     * Daftar pertemuan yang boleh ditandai selesai. Pertemuan reguler
+     * terbuka untuk semua instruktur aktif yang valid, sedangkan pertemuan
+     * bersama/Rabu Mengaji tetap terbatas pada instruktur pengganti yang
+     * ditugaskan.
      *
      * @param  Collection<int, Pertemuan>  $pertemuan
      * @return array<int, int>
      */
     private function completablePertemuanIds(Collection $pertemuan, ?InfrastrukturSik $instruktur): array
     {
-        if (! $instruktur instanceof InfrastrukturSik) {
-            return [];
-        }
-
-        $replacementGroupIds = Pertemuan::where('instruktur_pengganti_id', $instruktur->id)
-            ->whereNotNull('kelompok_host_id')
-            ->pluck('kelompok_host_id');
-        $manageableGroupIds = $this->instructorKelompokService->ownedGroupIds($instruktur)
-            ->merge($replacementGroupIds)
-            ->unique()
-            ->values();
-
         return $pertemuan
-            ->filter(function (Pertemuan $meeting) use ($instruktur, $manageableGroupIds): bool {
-                if ((int) $meeting->instruktur_pengganti_id === (int) $instruktur->id) {
-                    return true;
+            ->filter(function (Pertemuan $meeting) use ($instruktur): bool {
+                $kegiatan = $meeting->kegiatan;
+
+                if (! $kegiatan instanceof Kegiatan) {
+                    return false;
                 }
 
-                $groupIds = array_filter([
-                    $meeting->kelompok_host_id,
-                    $meeting->kegiatan?->kelompok_id,
-                ], static fn ($id): bool => $id !== null);
-
-                foreach ($groupIds as $groupId) {
-                    if ($manageableGroupIds->contains((int) $groupId)) {
+                if ($this->attendanceAuthorizationService->isSharedActivity($kegiatan)) {
+                    if (! $instruktur instanceof InfrastrukturSik) {
                         return true;
                     }
+
+                    return $meeting->instruktur_pengganti_id !== null
+                        && (int) $meeting->instruktur_pengganti_id === (int) $instruktur->id;
                 }
 
-                return false;
+                $targetGroup = $meeting->kelompokHost ?? $kegiatan->kelompok;
+
+                if (! $targetGroup instanceof Kelompok || $targetGroup->status !== 'Aktif') {
+                    return false;
+                }
+
+                return true;
             })
-            ->modelKeys();
+            ->pluck('id')
+            ->all();
     }
 
     private function currentInstructor(Request $request): ?InfrastrukturSik

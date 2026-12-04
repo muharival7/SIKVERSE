@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base href="http://127.0.0.1:8765/">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="EdX6GTdT9iQHgPZTxM4LYJRuu4N2mLXz9ADUvLiI">
+
+    <title>Laravel</title>
+
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet">
+
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    
+    <link rel="preload" as="style" href="http://localhost/build/assets/app-DoQdYUgp.css" /><link rel="modulepreload" as="script" href="http://localhost/build/assets/app-RtO928pj.js" /><link rel="stylesheet" href="http://localhost/build/assets/app-DoQdYUgp.css" /><script type="module" src="http://localhost/build/assets/app-RtO928pj.js"></script>        <link rel="stylesheet" href="http://localhost/Css/dashboard.css?v=1794917196">
+
+    <link rel="stylesheet" href="http://localhost/Css/app-shell.css?v=1795951176">
+<script id="browser-logger-active">
+(function() {
+    const ENDPOINT = 'http://localhost/_boost/browser-logs';
+    const logQueue = [];
+    let flushTimeout = null;
+    const captureTypes = ["error","warning","info","log","debug","table"];
+
+    console.log('🔍 Browser logger active (MCP server detected). Posting to: ' + ENDPOINT);
+
+    // Store original console methods
+    const originalConsole = {
+        log: console.log,
+        debug: console.debug,
+        info: console.info,
+        error: console.error,
+        warn: console.warn,
+        table: console.table
+    };
+
+    // Walk own enumerable keys so JSON.stringify cannot auto-invoke a proxy fake toJSON (e.g. Livewire's `$wire`) and fire a real request.
+    function toSafeValue(value, seen) {
+        if (value === null || typeof value !== 'object') {
+            return value;
+        }
+        if (value instanceof Error) {
+            return { name: value.name, message: value.message, stack: value.stack };
+        }
+        // Date has no own enumerable keys, so the walk below would collapse it to {}.
+        if (value instanceof Date) {
+            return value.toISOString();
+        }
+        if (seen.has(value)) {
+            return '[Circular]';
+        }
+        seen.add(value);
+        if (Array.isArray(value)) {
+            return value.map((item) => toSafeValue(item, seen));
+        }
+        const plain = {};
+        for (const key of Object.keys(value)) {
+            if (key === 'toJSON') continue;
+            try {
+                plain[key] = toSafeValue(value[key], seen);
+            } catch (e) {
+                plain[key] = '[Unreadable]';
+            }
+        }
+        return plain;
+    }
+
+    // Helper to safely stringify values
+    function safeStringify(obj) {
+        return JSON.stringify(toSafeValue(obj, new WeakSet()));
+    }
+
+    // Normalize log type for consistency (e.g., 'warn' to 'warning')
+    function normalizeType(type) {
+        return type === 'warn' ? 'warning' : type;
+    }
+
+    // Determine if a log type should be captured based on configured levels
+    function shouldCapture(type) {
+        return captureTypes.includes(normalizeType(type));
+    }
+
+    // Batch and send logs
+    function flushLogs() {
+        if (logQueue.length === 0) return;
+
+        const batch = logQueue.splice(0, logQueue.length);
+
+        fetch(ENDPOINT, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ logs: batch })
+        }).catch(err => {
+            // Silently fail to avoid infinite loops
+            originalConsole.error('Failed to send logs:', err);
+        });
+    }
+
+    // Debounced flush (100ms)
+    function scheduleFlush() {
+        if (flushTimeout) clearTimeout(flushTimeout);
+        flushTimeout = setTimeout(flushLogs, 100);
+    }
+
+    // Intercept console methods
+    ['log', 'debug', 'info', 'error', 'warn', 'table'].forEach(method => {
+        console[method] = function(...args) {
+            // Call original method
+            originalConsole[method].apply(console, args);
+
+            // Capture log data
+            try {
+                if (!shouldCapture(method)) {
+                    return;
+                }
+
+                logQueue.push({
+                    type: method,
+                    timestamp: new Date().toISOString(),
+                    data: args.map(arg => {
+                        try {
+                            return typeof arg === 'object' ? JSON.parse(safeStringify(arg)) : arg;
+                        } catch (e) {
+                            return String(arg);
+                        }
+                    }),
+                    url: window.location.href,
+                    userAgent: navigator.userAgent
+                });
+
+                scheduleFlush();
+            } catch (e) {
+                // Fail silently
+            }
+        };
+    });
+
+    // Global error handlers for uncaught errors
+    const originalOnError = window.onerror;
+    window.onerror = function boostErrorHandler(errorMsg, url, lineNumber, colNumber, error) {
+        try {
+            if (shouldCapture('error')) {
+                logQueue.push({
+                    type: 'uncaught_error',
+                    timestamp: new Date().toISOString(),
+                    data: [{
+                        message: errorMsg,
+                        filename: url,
+                        lineno: lineNumber,
+                        colno: colNumber,
+                        error: error ? {
+                            name: error.name,
+                            message: error.message,
+                            stack: error.stack
+                        } : null
+                    }],
+                    url: window.location.href,
+                    userAgent: navigator.userAgent
+                });
+
+                scheduleFlush();
+            }
+
+        } catch (e) {
+            // Fail silently
+        }
+
+        // Call original handler if it exists
+        if (originalOnError && typeof originalOnError === 'function') {
+            return originalOnError(errorMsg, url, lineNumber, colNumber, error);
+        }
+
+        // Let the error continue to propagate
+        return false;
+    }
+    window.addEventListener('error', (event) => {
+        try {
+            if (!shouldCapture('error')) {
+                return false;
+            }
+
+            logQueue.push({
+                type: 'window_error',
+                timestamp: new Date().toISOString(),
+                data: [{
+                    message: event.message,
+                    filename: event.filename,
+                    lineno: event.lineno,
+                    colno: event.colno,
+                    error: event.error ? {
+                        name: event.error.name,
+                        message: event.error.message,
+                        stack: event.error.stack
+                    } : null
+                }],
+                url: window.location.href,
+                userAgent: navigator.userAgent
+            });
+
+            scheduleFlush();
+        } catch (e) {
+            // Fail silently
+        }
+
+        // Let the error continue to propagate
+        return false;
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+        try {
+            if (!shouldCapture('error')) {
+                return false;
+            }
+
+            logQueue.push({
+                type: 'error',
+                timestamp: new Date().toISOString(),
+                data: [{
+                    message: 'Unhandled Promise Rejection',
+                    reason: toSafeValue(event.reason, new WeakSet())
+                }],
+                url: window.location.href,
+                userAgent: navigator.userAgent
+            });
+
+            scheduleFlush();
+        } catch (e) {
+            // Fail silently
+        }
+
+        // Let the rejection continue to propagate
+        return false;
+    });
+
+    // Flush on page unload
+    window.addEventListener('beforeunload', () => {
+        if (logQueue.length > 0) {
+            navigator.sendBeacon(ENDPOINT, JSON.stringify({ logs: logQueue }));
+        }
+    });
+})();
+</script>
+</head>
+
+<body class="font-sans antialiased">
+
+    
+    <div class="min-h-screen sik-has-fixed-logout sik-app-frame sik-app-frame--sidebar">
+
+        <header class="sik-topbar">
+        <button class="sik-sidebar-toggle" type="button" data-sidebar-toggle aria-controls="sik-sidebar" aria-expanded="false" aria-label="Buka menu">
+            <span></span><span></span><span></span>
+        </button>
+
+        <a class="sik-brand" href="http://localhost/dashboard" aria-label="SIKVERSE, Dashboard">
+            <img src="http://localhost/images/logo-fst.png" alt="" width="48" height="48">
+            <span class="sik-brand-copy">
+                <strong>SIKVERSE</strong>
+                <small>Fakultas Sains &amp; Teknologi</small>
+            </span>
+        </a>
+
+        <div class="sik-user-chip" aria-label="Pengguna Admin SIK">
+            <span class="sik-user-avatar" aria-hidden="true">A</span>
+            <span class="sik-user-copy">
+                <strong>Admin</strong>
+                <small>Admin SIK</small>
+            </span>
+        </div>
+    </header>
+
+    <button class="sik-sidebar-backdrop" type="button" data-sidebar-backdrop aria-label="Tutup menu"></button>
+
+    <aside class="sik-sidebar" id="sik-sidebar" aria-label="Navigasi utama">
+        <div class="sik-sidebar-section-label">MENU UTAMA</div>
+        <nav class="sik-sidebar-nav">
+                                            <a class="sik-sidebar-link is-active" href="http://localhost/dashboard"  aria-current="page" >
+                    <svg class="sik-icon sik-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+            <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+            <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+            <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+            </svg>
+                    <span>Dashboard</span>
+                    <span class="sik-sidebar-active-dot" aria-hidden="true"></span>                </a>
+                                            <a class="sik-sidebar-link " href="http://localhost/santris" >
+                    <svg class="sik-icon sik-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="9" cy="8" r="3" />
+            <path d="M3.5 19v-1.2A4.8 4.8 0 0 1 8.3 13h1.4a4.8 4.8 0 0 1 4.8 4.8V19z" />
+            <path d="M16 5.2a3 3 0 0 1 0 5.7M17 13.2a4.7 4.7 0 0 1 3.5 4.6V19" />
+            </svg>
+                    <span>Data Santri</span>
+                                    </a>
+                                            <a class="sik-sidebar-link " href="http://localhost/kelulusan-sik" >
+                    <svg class="sik-icon sik-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 20V5M4 20h17" />
+            <path d="m7 15 4-4 3 2 5-6" />
+            <circle cx="19" cy="7" r="1" />
+            </svg>
+                    <span>Kelola Status Kelulusan</span>
+                                    </a>
+                                            <a class="sik-sidebar-link " href="http://localhost/users" >
+                    <svg class="sik-icon sik-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="9" cy="8" r="3" />
+            <path d="M3.5 19v-1a5.5 5.5 0 0 1 11 0v1zM16 5.5a3 3 0 0 1 0 5.5M17.5 13.5a4.5 4.5 0 0 1 3 4.3V19" />
+            </svg>
+                    <span>Data Dosen</span>
+                                    </a>
+                                            <a class="sik-sidebar-link " href="http://localhost/rekap-absensi-dosen" >
+                    <svg class="sik-icon sik-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 20V5M4 20h17" />
+            <path d="m7 15 4-4 3 2 5-6" />
+            <circle cx="19" cy="7" r="1" />
+            </svg>
+                    <span>Rekap Absensi Dosen</span>
+                                    </a>
+                                            <a class="sik-sidebar-link " href="http://localhost/kegiatan" >
+                    <svg class="sik-icon sik-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21z" />
+            <path d="M4 4.5v14A2.5 2.5 0 0 1 6.5 16H20M8 6h8M8 9h7" />
+            </svg>
+                    <span>Kelola Kegiatan</span>
+                                    </a>
+                                            <a class="sik-sidebar-link " href="http://localhost/pertemuan" >
+                    <svg class="sik-icon sik-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect x="3.5" y="5" width="17" height="16" rx="2" />
+            <path d="M7.5 3v4M16.5 3v4M3.5 9.5h17M8 13h2M14 13h2M8 17h2" />
+            </svg>
+                    <span>Kelola Pertemuan</span>
+                                    </a>
+                                            <a class="sik-sidebar-link " href="http://localhost/rekap-kehadiran-sik" >
+                    <svg class="sik-icon sik-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 20V5M4 20h17" />
+            <path d="m7 15 4-4 3 2 5-6" />
+            <circle cx="19" cy="7" r="1" />
+            </svg>
+                    <span>Rekap Absensi</span>
+                                    </a>
+                                            <a class="sik-sidebar-link " href="http://localhost/rabu-mengaji" >
+                    <svg class="sik-icon sik-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect x="4" y="3.5" width="16" height="17" rx="2" />
+            <path d="M8 2.5v3M16 2.5v3M4 8.5h16M8 12.5l1.5 1.5 3-3M8 17h8" />
+            </svg>
+                    <span>Rabu Mengaji</span>
+                                    </a>
+            
+                    </nav>
+
+    </aside>
+
+    
+        <main class="sik-app-main--sidebar">
+            
+                            <div class="container-fluid py-4 px-4 px-xl-5 sik-dashboard admin-dashboard">
+    <section class="sd-welcome admin-dashboard-welcome mb-3" aria-labelledby="admin-welcome-title">
+        <div class="sd-welcome-copy">
+            <span class="sd-eyebrow">SIKVERSE · PUSAT ADMINISTRASI</span>
+            <h1 id="admin-welcome-title">Selamat Datang</h1>
+            <p>Kelola data dan informasi Sekolah Islam Kebangsaan.</p>
+        </div>
+    </section>
+
+    <section class="row g-3" aria-label="Ringkasan SIK">
+        <div class="col-6 col-xl-3"><article class="sd-kpi-card"><div class="sd-kpi-heading"><span>Total Santri</span><span class="sd-kpi-icon maroon"><svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="9" cy="8" r="3" />
+            <path d="M3.5 19v-1.2A4.8 4.8 0 0 1 8.3 13h1.4a4.8 4.8 0 0 1 4.8 4.8V19z" />
+            <path d="M16 5.2a3 3 0 0 1 0 5.7M17 13.2a4.7 4.7 0 0 1 3.5 4.6V19" />
+            </svg>
+</span></div><strong>6</strong><small>Data santri terdaftar</small></article></div>
+        <div class="col-6 col-xl-3"><article class="sd-kpi-card"><div class="sd-kpi-heading"><span>Total Dosen</span><span class="sd-kpi-icon gold"><svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="9" cy="8" r="3" />
+            <path d="M3.5 19v-1a5.5 5.5 0 0 1 11 0v1zM16 5.5a3 3 0 0 1 0 5.5M17.5 13.5a4.5 4.5 0 0 1 3 4.3V19" />
+            </svg>
+</span></div><strong>3</strong><small>Data dosen terdaftar</small></article></div>
+        <div class="col-6 col-xl-3"><article class="sd-kpi-card"><div class="sd-kpi-heading"><span>Rata-rata Kehadiran</span><span class="sd-kpi-icon blue"><svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect x="3.5" y="5" width="17" height="16" rx="2" />
+            <path d="M7.5 3v4M16.5 3v4M3.5 9.5h17M8 13h2M14 13h2M8 17h2" />
+            </svg>
+</span></div><strong>66,67%</strong><small>8 baris rekap</small></article></div>
+        <div class="col-6 col-xl-3"><article class="sd-kpi-card"><div class="sd-kpi-heading"><span>Santri Lulus</span><span class="sd-kpi-icon green"><svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M20 11.5V12a8 8 0 1 1-4.7-7.3" />
+            <path d="m8.5 11.5 3 3L21 5" />
+            </svg>
+</span></div><strong>2</strong><small>ganjil_2026</small></article></div>
+    </section>
+
+    <div class="row g-3 mt-1">
+        <section class="col-12 col-xl-6" aria-labelledby="admin-attendance-share-title">
+            <div class="sd-card h-100">
+                <div class="sd-card-heading"><div><span class="sd-section-kicker">REKAP KEHADIRAN SANTRI</span><h2 id="admin-attendance-share-title">Persentase Kehadiran</h2><p class="sd-card-description">ganjil_2026</p></div></div>
+                <div class="sd-attendance-overview mb-0">
+                    <div class="sd-attendance-ring-wrap">
+                        <div class="sd-attendance-ring" role="img" aria-label="Persentase hadir 66,67%" style="--attendance-value: 66.666666666667%;"><div class="sd-ring-center"><strong>66,67%</strong><span>Kehadiran</span></div></div>
+                        <span class="sd-ring-caption">8 rekap</span>
+                    </div>
+                    <div class="sd-status-summary" aria-label="Ringkasan kehadiran">
+                                                    <div class="sd-status-item"><span class="sd-status-name"><i class="sd-status-dot present" aria-hidden="true"></i>Hadir</span><strong>3</strong></div>
+                            <div class="sd-status-item"><span class="sd-status-name"><i class="sd-status-dot permission" aria-hidden="true"></i>Izin</span><strong>0</strong></div>
+                            <div class="sd-status-item"><span class="sd-status-name"><i class="sd-status-dot sick" aria-hidden="true"></i>Sakit</span><strong>0</strong></div>
+                            <div class="sd-status-item"><span class="sd-status-name"><i class="sd-status-dot absent" aria-hidden="true"></i>Alpha</span><strong>0</strong></div>
+                            <div class="sd-status-item"><span class="sd-status-name"><i class="sd-status-dot incomplete" aria-hidden="true"></i>Belum Lengkap</span><strong>0</strong></div>
+                                            </div>
+                </div>
+                <div class="d-flex justify-content-end mt-3 gap-3"><a class="sd-text-link" href="http://localhost/nilai">Buka nilai santri <svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 12h15M13 6l6 6-6 6" />
+            </svg>
+</a><a class="sd-text-link" href="http://localhost/rekap-kehadiran-sik">Buka rekap absensi <svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 12h15M13 6l6 6-6 6" />
+            </svg>
+</a></div>
+            </div>
+        </section>
+
+        <section class="col-12 col-xl-6" aria-labelledby="admin-trend-title">
+            <div class="sd-card h-100">
+                <div class="sd-card-heading"><div><span class="sd-section-kicker">TREN KEHADIRAN</span><h2 id="admin-trend-title">Kehadiran per Bulan</h2><p class="sd-card-description">ganjil_2026</p></div></div>
+                <div class="sd-chart" data-attendance-chart data-trend-id="admin-attendance-trend-data" role="img" aria-label="Grafik tren kehadiran santri">
+                    <div class="sd-chart-empty" data-chart-empty  hidden >Grafik akan tampil setelah absensi dicatat.</div>
+                    <div class="sd-chart-canvas" data-chart-canvas></div>
+                </div>
+                <script type="application/json" id="admin-attendance-trend-data">[{"label":"Nov 2026","persentase":100,"hadir":3,"total":3}]</script>
+            </div>
+        </section>
+    </div>
+
+    <div class="row g-3 mt-1">
+        <section class="col-12 col-xl-7" aria-labelledby="admin-recent-students-title">
+            <div class="sd-card h-100 p-0 overflow-hidden">
+                <div class="sd-recent-heading px-4 pt-4">
+                    <div><span class="sd-section-kicker">DATA TERBARU</span><h2 id="admin-recent-students-title">Data Santri Terbaru</h2></div>
+                    <a class="sd-button sd-button-outline" href="http://localhost/santris">Lihat Semua <svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 12h15M13 6l6 6-6 6" />
+            </svg>
+</a>
+                </div>
+                <div class="table-responsive sd-table-wrap">
+                    <table class="sd-table">
+                        <thead><tr><th scope="col">No</th><th scope="col">NIM</th><th scope="col">Nama Santri</th><th scope="col">Program Studi</th><th scope="col">Status</th></tr></thead>
+                        <tbody>
+                                                            <tr><td>1</td><td>0987645678</td><td><strong>Ahmad Rizki</strong></td><td>—</td><td><span class="sd-status-pill present">Aktif</span></td></tr>
+                                                            <tr><td>2</td><td>2417020014</td><td><strong>jihan</strong></td><td>si</td><td><span class="sd-status-pill present">Aktif</span></td></tr>
+                                                            <tr><td>3</td><td>2417020003</td><td><strong>Wahyudi</strong></td><td>Sistem Informasi</td><td><span class="sd-status-pill present">Aktif</span></td></tr>
+                                                            <tr><td>4</td><td>2417020024</td><td><strong>azmi faizah</strong></td><td>sistem informasi</td><td><span class="sd-status-pill present">Aktif</span></td></tr>
+                                                            <tr><td>5</td><td>2417020017</td><td><strong>MUHARIVAL</strong></td><td>sistem informasi</td><td><span class="sd-status-pill present">Aktif</span></td></tr>
+                                                    </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section class="col-12 col-xl-5" aria-labelledby="admin-certificate-panel-title">
+            <div class="sd-card h-100 admin-certificate-panel">
+                <div class="admin-certificate-heading">
+                    <span class="sd-kpi-icon gold"><svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M6 3.5h12v16l-3-2-3 2-3-2-3 2z" />
+            <circle cx="12" cy="9" r="2.5" />
+            <path d="m10.5 11-1 3 2.5-1 2.5 1-1-3" />
+            </svg>
+</span>
+                    <div>
+                        <span class="sd-section-kicker">PENGELOLAAN SERTIFIKAT</span>
+                        <h2 id="admin-certificate-panel-title" class="admin-certificate-title">Sertifikat Kelulusan</h2>
+                    </div>
+                </div>
+
+                <p class="admin-certificate-description">Kelola sertifikat santri berdasarkan keputusan Admin terbaru, bukan ambang kehadiran.</p>
+
+                <div class="admin-certificate-callout">
+                    <div class="admin-certificate-count">
+                        <strong class="admin-certificate-count-value">2</strong>
+                        <span class="admin-certificate-count-label">santri dengan keputusan Lulus</span>
+                    </div>
+                    <p class="admin-certificate-note">Jumlah ini mengikuti keputusan Admin terbaru. Ambang 85% hanya syarat mengikuti ujian.</p>
+                </div>
+
+                <a class="sd-button sd-button-primary admin-certificate-action" href="http://localhost/sertifikat-sik">
+                    Buka Pengelolaan Sertifikat
+                    <svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 12h15M13 6l6 6-6 6" />
+            </svg>
+                </a>
+            </div>
+        </section>
+    </div>
+</div>
+                    </main>
+
+                    <div class="sik-fixed-logout">
+                <form method="POST" action="http://localhost/logout">
+                    <input type="hidden" name="_token" value="EdX6GTdT9iQHgPZTxM4LYJRuu4N2mLXz9ADUvLiI" autocomplete="off">                    <button class="sd-app-logout" type="submit" aria-label="Keluar dari SIKVERSE">
+                        <svg class="sik-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10" />
+            <path d="M14 16l4-4-4-4M18 12H9" />
+            </svg>
+                        <span>Keluar</span>
+                    </button>
+                </form>
+            </div>
+        
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+        <script src="http://localhost/js/dashboard-charts.js" defer></script>
+        <script src="http://localhost/js/app-sidebar.js" defer></script>
+    
+</body>
+</html>

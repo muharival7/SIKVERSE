@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+<base href="http://127.0.0.1:8765/">
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="csrf-token" content="sr7MmKSL7JSmFponlWljrKikz558BUxQ7rX2fBBK">
+
+        <title>Laravel</title>
+
+        <link rel="preconnect" href="https://fonts.bunny.net">
+        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet">
+        <link rel="preload" as="style" href="http://localhost/build/assets/app-DoQdYUgp.css" /><link rel="modulepreload" as="script" href="http://localhost/build/assets/app-RtO928pj.js" /><link rel="stylesheet" href="http://localhost/build/assets/app-DoQdYUgp.css" /><script type="module" src="http://localhost/build/assets/app-RtO928pj.js"></script>        <link rel="stylesheet" href="http://localhost/Css/login.css?v=1795951209">
+    </head>
+    <body class="font-sans antialiased sik-auth-page">
+        <main class="sik-auth-shell">
+            <aside class="sik-auth-visual" aria-label="Kegiatan Sekolah Islam Kebangsaan">
+                <a class="sik-auth-visual-brand" href="http://localhost">
+                    <img src="http://localhost/images/logo-fst.png" alt="Logo Fakultas Sains dan Teknologi">
+                    <span><strong>SIKVERSE</strong><small>Fakultas Sains &amp; Teknologi</small></span>
+                </a>
+            </aside>
+
+            <section class="sik-auth-panel" aria-label="Akun SIKVERSE">
+                <div class="sik-auth-content">
+                    <div class="sik-login-card">
+        <a class="sik-login-brand" href="http://localhost">
+            <img src="http://localhost/images/logo-fst.png" alt="Logo Fakultas Sains dan Teknologi">
+            <span><strong>SIKVERSE</strong><small>Fakultas Sains &amp; Teknologi</small></span>
+        </a>
+
+        <header class="sik-login-heading">
+            <h2>Verifikasi alamat email</h2>
+            <p>Konfirmasi alamat email agar akun dapat digunakan.</p>
+        </header>
+
+        
+        <p class="sik-auth-description">
+            Kami mengirim kode verifikasi ke <strong>u@sik.test</strong>.
+            Masukkan kode enam digit untuk melanjutkan. Kode berlaku selama 10 menit.
+        </p>
+
+        
+        <form method="POST" action="http://localhost/verify-email" class="sik-login-form">
+            <input type="hidden" name="_token" value="sr7MmKSL7JSmFponlWljrKikz558BUxQ7rX2fBBK" autocomplete="off">            <label class="sik-login-field">
+                <span class="sik-login-label">Kode OTP</span>
+                <input class="sik-login-control" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus>
+            </label>
+                        <button class="sik-login-submit" type="submit">Verifikasi email</button>
+        </form>
+
+        <form method="POST" action="http://localhost/email/verification-notification" class="sik-login-form">
+            <input type="hidden" name="_token" value="sr7MmKSL7JSmFponlWljrKikz558BUxQ7rX2fBBK" autocomplete="off">            <button class="sik-login-submit" type="submit">Kirim ulang kode</button>
+        </form>
+
+        <form method="POST" action="http://localhost/logout" class="sik-auth-logout">
+            <input type="hidden" name="_token" value="sr7MmKSL7JSmFponlWljrKikz558BUxQ7rX2fBBK" autocomplete="off">            <button type="submit">Keluar</button>
+        </form>
+    </div>
+                </div>
+            </section>
+        </main>
+        <script src="http://localhost/js/auth-password-toggle.js?v=1794667330" defer></script>
+    </body>
+</html>

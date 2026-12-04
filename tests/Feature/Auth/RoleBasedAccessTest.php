@@ -192,9 +192,9 @@ test('an account with an unknown role sees safe navigation without privileged me
         ->get(route('profile.edit'))
         ->assertOk()
         ->assertDontSee('Data Santri')
-        ->assertDontSee('Data Dosen')
+        ->assertDontSee('Data Instruktur')
         ->assertDontSee('Rekap Absensi')
-        ->assertDontSee('Rekap Absensi Dosen')
+        ->assertDontSee('Rekap Absensi Instruktur')
         ->assertDontSee('Rabu Mengaji');
 });
 
@@ -205,7 +205,7 @@ test('admin navigation only shows admin menu links', function () {
         ->get(route('dashboard.admin'))
         ->assertOk()
         ->assertSee('Data Santri')
-        ->assertSee('Data Dosen')
+        ->assertSee('Data Instruktur')
         ->assertSee('Rekap Absensi');
 });
 
@@ -220,8 +220,8 @@ test('instructor navigation only shows instructor menu links', function () {
         ->assertSee('Nilai')
         ->assertSee('Kelompok Saya')
         ->assertDontSee('Data Santri')
-        ->assertDontSee('Data Dosen')
-        ->assertDontSee('Rekap Absensi Dosen')
+        ->assertDontSee('Data Instruktur')
+        ->assertDontSee('Rekap Absensi Instruktur')
         ->assertDontSee('Rabu Mengaji');
 });
 
@@ -231,7 +231,7 @@ test('admin navigation shows rekap absensi dosen menu', function () {
     $this->actingAs($user)
         ->get(route('dashboard.admin'))
         ->assertOk()
-        ->assertSee('Rekap Absensi Dosen')
+        ->assertSee('Rekap Absensi Instruktur')
         ->assertSee('Rabu Mengaji');
 });
 
@@ -242,8 +242,8 @@ test('santri and ka lab mutu navigation does not show admin menu links', functio
         ->get(route('profile.edit'))
         ->assertOk()
         ->assertDontSee('Data Santri')
-        ->assertDontSee('Data Dosen')
-        ->assertDontSee('Rekap Absensi Dosen')
+        ->assertDontSee('Data Instruktur')
+        ->assertDontSee('Rekap Absensi Instruktur')
         ->assertDontSee('Rabu Mengaji');
 })->with([
     'santri' => [UserRole::Santri],

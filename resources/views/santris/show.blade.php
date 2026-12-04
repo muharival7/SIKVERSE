@@ -16,7 +16,7 @@
     <div class="card shadow-sm">
         <div class="card-body p-4">
             <dl class="row mb-0">
-                <dt class="col-sm-4">Nomor Induk</dt>
+                <dt class="col-sm-4">NIM</dt>
                 <dd class="col-sm-8">{{ $santri->nomor_induk }}</dd>
                 <dt class="col-sm-4">Nama</dt>
                 <dd class="col-sm-8">{{ $santri->nama }}</dd>

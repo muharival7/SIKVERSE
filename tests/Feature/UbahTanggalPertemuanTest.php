@@ -260,7 +260,7 @@ test('input tanggal pertemuan tidak lagi dikunci dengan atribut min dan max', fu
     $fixture['pertemuan']->update(['tanggal' => '2026-11-20']);
 
     $this->actingAs($fixture['admin'])
-        ->get(route('absensi-sik.index'))
+        ->get(route('absensi-sik.detail', $fixture['anggota']->id))
         ->assertOk()
         ->assertDontSee('min="2026-11-01"', false)
         ->assertDontSee('max="2026-11-01"', false)

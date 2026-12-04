@@ -10,15 +10,15 @@
         <div>
             <span class="attendance-kicker">KEHADIRAN SIK</span>
             <h1 class="h2 fw-bold mb-1">Absensi Santri</h1>
-            <p class="text-muted mb-0">Cari peserta, pilih kelompok, lalu perbarui status kehadiran per pertemuan.</p>
+            <p class="text-muted mb-0">Satu baris per santri. Buka Detail Kehadiran untuk melihat seluruh riwayat pertemuan dan memperbarui status.</p>
         </div>
-        <span class="attendance-count">{{ number_format($absensi->total()) }} catatan</span>
+        <span class="attendance-count">{{ number_format($daftarKehadiran->total()) }} santri</span>
     </header>
 
     @if (session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
     @if ($errors->any())<div class="alert alert-danger"><ul class="mb-0">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 
-    <form class="attendance-filter card border-0 shadow-sm mb-3" method="GET" action="{{ route('absensi-sik.index') }}">
+    <form class="attendance-filter card shadow-sm mb-3" method="GET" action="{{ route('absensi-sik.index') }}">
         <div class="attendance-filter-field">
             <label class="form-label small fw-semibold mb-1" for="attendance-search">Cari santri</label>
             <input class="form-control" id="attendance-search" type="search" name="q" value="{{ $search }}" placeholder="Nama atau NIM santri">
@@ -62,7 +62,7 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead>
                         <tr>
-                            <th>Nomor Induk</th>
+                            <th>NIM</th>
                             <th>Nama Santri</th>
                             <th>Kelompok</th>
                             <th>Periode</th>
@@ -112,89 +112,44 @@
         </div>
     </details>
 
+    @php
+        $detailFilters = array_filter([
+            'periode_sik_id' => $selectedPeriodeId,
+            'q' => $search !== '' ? $search : null,
+            'kelompok_id' => $selectedGroupIds === [] ? null : $selectedGroupIds,
+        ], fn ($value): bool => $value !== null);
+    @endphp
+
     <section class="attendance-table-card card border-0 shadow-sm" aria-labelledby="attendance-table-title">
         <div class="card-header bg-white py-3"><h2 class="h5 fw-bold mb-0" id="attendance-table-title">Daftar Kehadiran</h2></div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead><tr><th>No</th><th>Nomor Induk</th><th>Nama Santri</th><th>Kelompok</th><th>Pertemuan</th><th>Tanggal</th><th>Status / Perubahan</th></tr></thead>
+                <thead><tr><th>No</th><th>NIM</th><th>Nama Santri</th><th>Kelompok</th><th>Total Pertemuan</th><th>Aksi</th></tr></thead>
                 <tbody>
-                    @forelse ($absensi as $item)
+                    @forelse ($daftarKehadiran as $member)
                         <tr>
-                            <td>{{ $absensi->firstItem() + $loop->index }}</td>
-                            <td class="text-nowrap">{{ $item->anggotaPeriode?->santri?->nomor_induk ?? '—' }}</td>
-                            <td><strong>{{ $item->anggotaPeriode?->santri?->nama ?? '—' }}</strong></td>
+                            <td>{{ $daftarKehadiran->firstItem() + $loop->index }}</td>
+                            <td class="text-nowrap">{{ $member->santri?->nomor_induk ?? '—' }}</td>
+                            <td><strong>{{ $member->santri?->nama ?? '—' }}</strong></td>
                             <td>
-                                <span class="text-nowrap">{{ $item->anggotaPeriode?->kelompok?->nama_kelompok ?? '—' }}</span>
-                                <div class="small text-muted mt-1">{{ $item->anggotaPeriode?->periode?->nama_periode ?? 'Periode tidak diketahui' }}</div>
+                                <span class="text-nowrap">{{ $member->kelompok?->nama_kelompok ?? '—' }}</span>
+                                <div class="small text-muted mt-1">{{ $member->periode?->nama_periode ?? 'Periode tidak diketahui' }}</div>
                             </td>
                             <td class="text-nowrap">
-                                Ke-{{ $item->pertemuan?->pertemuan_ke ?? '—' }}
-                                <div class="small text-muted mt-1">Kegiatan: {{ $item->pertemuan?->kegiatan?->nama_kegiatan ?? 'Kegiatan SIK' }}</div>
-                                @if ($item->pertemuan && $item->pertemuan->status === 'Terjadwal' && in_array($item->pertemuan->id, $completablePertemuanIds, true))
-                                    <form action="{{ route('absensi-sik.pertemuan.selesai', $item->pertemuan) }}" method="POST" class="mt-1">
-                                        @csrf
-                                        <button class="btn btn-sm btn-outline-success" type="submit">Tandai Selesai</button>
-                                    </form>
-                                @endif
+                                <span class="fw-semibold">{{ number_format($totalPertemuan[$member->id] ?? 0) }}</span>
+                                <div class="small text-muted mt-1">pertemuan Terlaksana</div>
                             </td>
                             <td class="text-nowrap">
-                                {{ $item->pertemuan?->tanggal?->format('d/m/Y') ?? '—' }}
-                                @if ($item->pertemuan && $item->pertemuan->status !== 'Dibatalkan')
-                                    @php
-                                        $tanggalKelompok = $item->pertemuan->kelompokHost ?? $item->pertemuan->kegiatan?->kelompok;
-                                        $tanggalPeriode = $item->pertemuan->kegiatan?->periode ?? $tanggalKelompok?->periode;
-                                    @endphp
-                                    <details class="attendance-date-change mt-1">
-                                        <summary>Ubah Tanggal Pertemuan</summary>
-                                        <form action="{{ route('absensi-sik.pertemuan.ubah-tanggal', $item->pertemuan) }}" method="POST" class="mt-2">
-                                            @csrf
-                                            @if ($tanggalKelompok)
-                                                <input type="hidden" name="kelompok_id" value="{{ $tanggalKelompok->id }}">
-                                            @endif
-                                            @if ($tanggalPeriode)
-                                                <input type="hidden" name="periode_sik_id" value="{{ $tanggalPeriode->id }}">
-                                            @endif
-                                            <div class="small text-muted mb-1">Tanggal saat ini: {{ $item->pertemuan->tanggal->format('d/m/Y') }}</div>
-                                            <label class="visually-hidden" for="tanggal-baru-{{ $item->id }}">Tanggal baru pertemuan</label>
-                                            <input class="form-control form-control-sm" id="tanggal-baru-{{ $item->id }}" type="date" name="tanggal_baru" value="{{ old('tanggal_baru', $item->pertemuan->tanggal->toDateString()) }}" required>
-                                            <div class="form-check mt-1">
-                                                <input class="form-check-input" type="checkbox" name="konfirmasi" value="1" id="konfirmasi-tanggal-{{ $item->id }}" required>
-                                                <label class="form-check-label small" for="konfirmasi-tanggal-{{ $item->id }}">Saya yakin mengubah tanggal pertemuan ini</label>
-                                            </div>
-                                            <div class="d-flex gap-1 mt-2">
-                                                <button class="btn btn-sm btn-outline-primary" type="submit">Simpan</button>
-                                                <button class="btn btn-sm btn-outline-secondary" type="button" onclick="this.closest('details').open = false">Batal</button>
-                                            </div>
-                                            <div class="form-text mt-1">Tanggal baru tidak mengubah nomor pertemuan maupun catatan absensi.</div>
-                                        </form>
-                                    </details>
-                                @endif
-                            </td>
-                            <td class="attendance-edit-cell">
-                                <form action="{{ route('absensi-sik.update', $item) }}" method="POST" class="attendance-edit-form">
-                                    @csrf @method('PUT')
-                                    <div class="d-flex gap-2">
-                                        <select class="form-select form-select-sm" name="status" aria-label="Status kehadiran">@foreach (['Hadir', 'Izin', 'Sakit', 'Alpha', 'Tidak Lengkap'] as $status)<option value="{{ $status }}" @selected($item->status === $status)>{{ $status }}</option>@endforeach</select>
-                                        <button class="btn btn-sm btn-outline-primary" type="submit">Simpan</button>
-                                    </div>
-                                    <details class="attendance-edit-details"><summary>Ubah waktu / keterangan</summary>
-                                        <div class="row g-2 mt-1">
-                                            <div class="col-6"><label class="form-label small" for="in-{{ $item->id }}">Masuk</label><input class="form-control form-control-sm" id="in-{{ $item->id }}" type="time" name="waktu_masuk" value="{{ $item->waktu_masuk ? substr($item->waktu_masuk, 0, 5) : '' }}"></div>
-                                            <div class="col-6"><label class="form-label small" for="out-{{ $item->id }}">Pulang</label><input class="form-control form-control-sm" id="out-{{ $item->id }}" type="time" name="waktu_pulang" value="{{ $item->waktu_pulang ? substr($item->waktu_pulang, 0, 5) : '' }}"></div>
-                                            <div class="col-12"><label class="form-label small" for="note-{{ $item->id }}">Keterangan</label><input class="form-control form-control-sm" id="note-{{ $item->id }}" name="keterangan" value="{{ $item->keterangan }}"></div>
-                                            <div class="col-12"><label class="form-label small" for="reason-{{ $item->id }}">Alasan perubahan</label><input class="form-control form-control-sm" id="reason-{{ $item->id }}" name="alasan_perubahan"></div>
-                                        </div>
-                                    </details>
-                                </form>
+                                <a class="btn btn-sm btn-outline-primary" href="{{ route('absensi-sik.detail', array_merge(['anggotaPeriodeSik' => $member->id], $detailFilters)) }}">Detail Kehadiran</a>
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="text-center text-muted py-5">Belum ada catatan absensi yang sesuai dengan pencarian, periode, dan kelompok yang dipilih.</td></tr>
+                        <tr><td colspan="6" class="text-center text-muted py-5">Belum ada santri yang sesuai dengan pencarian, periode, dan kelompok yang dipilih.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-        @if ($absensi->hasPages())<div class="card-footer bg-white">{{ $absensi->links() }}</div>@endif
+        @if ($daftarKehadiran->hasPages())<div class="card-footer bg-white">{{ $daftarKehadiran->links() }}</div>@endif
     </section>
 </div>
 @endsection

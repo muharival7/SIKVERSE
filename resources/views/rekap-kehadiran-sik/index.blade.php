@@ -58,7 +58,6 @@
     {{-- Ringkasan --}}
     @php
         $totalSantri = $rekap->pluck('anggota_periode_sik_id')->unique()->count();
-        $totalRekap = $rekap->count();
     @endphp
 
     <div class="row g-3 mb-4">
@@ -76,7 +75,8 @@
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="text-muted small">Total Baris Rekap</div>
-                    <h3 class="fw-bold text-success mb-0">{{ $totalRekap }}</h3>
+                    <h3 class="fw-bold text-success mb-0">{{ $totalSantri }}</h3>
+                    <div class="text-muted small">Satu baris per santri</div>
                 </div>
             </div>
         </div>
@@ -108,8 +108,9 @@
                         <tr>
                             <th class="text-center">No</th>
                             <th>Nama Santri</th>
-                            <th>Nomor Induk</th>
-                            <th>Kelompok</th>
+                            <th>NIM</th>
+                            <th>KELOMPOK/PRODI</th>
+                            <th>Aktivitas</th>
                             <th class="text-center">Total Pertemuan Terlaksana</th>
                             <th class="text-center">Status</th>
                             <th class="text-center">Aksi</th>
@@ -135,8 +136,6 @@
                                 };
                                 $detailParams = array_filter([
                                     'anggota_periode_sik_id' => $item->anggota_periode_sik_id,
-                                    'kegiatan_id' => $item->kegiatan_id,
-                                    'kegiatan_ids' => $item->kegiatan_ids,
                                 ] + $filterQuery, fn ($value): bool => $value !== null && $value !== '' && $value !== []);
                             @endphp
 
@@ -144,12 +143,11 @@
                                 <td class="text-center">{{ $loop->iteration }}</td>
                                 <td class="fw-semibold">
                                     {{ $namaSantri }}
-                                    @if ($item->kegiatan?->nama_kegiatan)
-                                        <div class="small fw-normal text-muted">{{ $item->kegiatan->nama_kegiatan }} · {{ $item->anggotaPeriode?->periode?->nama_periode ?? '-' }}</div>
-                                    @endif
+                                    <div class="small fw-normal text-muted">{{ $item->anggotaPeriode?->periode?->nama_periode ?? '-' }}</div>
                                 </td>
                                 <td>{{ $nomorInduk }}</td>
                                 <td>{{ $namaKelompok }}</td>
+                                <td class="small">{{ $item->kegiatan_label ?? 'Belum Ada Kegiatan' }}</td>
                                 <td class="text-center">{{ $item->total_pertemuan ?? 0 }}</td>
                                 <td class="text-center">
                                     <span class="badge {{ $badge }}">{{ $status }}</span>
@@ -164,7 +162,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="text-center py-5">
+                                <td colspan="8" class="text-center py-5">
                                     <h5 class="fw-bold text-muted">Belum Ada Anggota Aktif</h5>
                                     <p class="text-muted mb-0">Tidak ada anggota aktif pada filter yang dipilih.</p>
                                 </td>

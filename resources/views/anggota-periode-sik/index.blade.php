@@ -12,7 +12,7 @@
 
     <div class="card shadow-sm"><div class="table-responsive">
         <table class="table table-bordered table-hover align-middle mb-0">
-            <thead><tr><th>No</th><th>Nomor Induk</th><th>Nama</th><th>Periode</th><th>Kelompok</th><th>Tanggal Masuk</th><th>Status</th>@unless ($readOnly)<th>Aksi</th>@endunless</tr></thead>
+            <thead><tr><th>No</th><th>NIM</th><th>Nama</th><th>Periode</th><th>Kelompok</th><th>Tanggal Masuk</th><th>Status</th>@unless ($readOnly)<th>Aksi</th>@endunless</tr></thead>
             <tbody>
                 @forelse ($anggota as $item)
                     <tr>

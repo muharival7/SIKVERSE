@@ -71,7 +71,7 @@
                 </label>
             </div>
 
-            <button class="sik-login-submit" type="submit">Masuk</button>
+            <button class="sik-login-submit" type="submit">MASUK</button>
         </form>
 
         

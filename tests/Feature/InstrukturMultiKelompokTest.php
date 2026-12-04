@@ -193,6 +193,7 @@ function nilaiMultiPayload(array $fixture, array $overrides = []): array
 {
     return array_merge([
         'santri_id' => $fixture['santriB']->id,
+        'nama_kegiatan' => 'Kegiatan Multi '.$fixture['suffix'],
         'nama_mapel' => $fixture['mapel']->nama_mapel,
         'semester' => '2',
         'tahun_ajaran' => '2026',
@@ -238,9 +239,9 @@ test('instruktur dapat membuka absensi dengan kelompok milik instruktur lain', f
         ->get(route('absensi-sik.index', ['kelompok_id' => [$fixture['otherGroup']->id]]))
         ->assertOk()
         ->assertViewHas('selectedGroupIds', [$fixture['otherGroup']->id])
-        ->assertViewHas('absensi', fn ($paginator) => $paginator->getCollection()
+        ->assertViewHas('daftarKehadiran', fn ($paginator) => $paginator->getCollection()
             ->pluck('id')
-            ->all() === [$fixture['absensiOther']->id]);
+            ->all() === [$fixture['anggotaOther']->id]);
 
     $this->get(route('absensi-sik.index', ['kelompok_id' => $fixture['otherGroup']->id]))
         ->assertOk()
@@ -254,9 +255,9 @@ test('filter satu kelompok pada absensi hanya menampilkan catatan kelompok terse
         ->get(route('absensi-sik.index', ['kelompok_id' => [$fixture['groupA']->id]]))
         ->assertOk()
         ->assertViewHas('selectedGroupIds', [$fixture['groupA']->id])
-        ->assertViewHas('absensi', function ($paginator) use ($fixture): bool {
+        ->assertViewHas('daftarKehadiran', function ($paginator) use ($fixture): bool {
             return $paginator->getCollection()->pluck('id')->sort()->values()->all()
-                === collect([$fixture['absensiA']->id, $fixture['absensiCari']->id])->sort()->values()->all();
+                === collect([$fixture['anggotaA']->id, $fixture['anggotaCari']->id])->sort()->values()->all();
         })
         ->assertViewHas('anggota', function ($members) use ($fixture): bool {
             return $members->pluck('id')->sort()->values()->all()
@@ -274,12 +275,12 @@ test('filter beberapa kelompok pada absensi menggabungkan catatan kelompok terpi
             'kelompok_id' => [$fixture['groupA']->id, $fixture['groupB']->id],
         ]))
         ->assertOk()
-        ->assertViewHas('absensi', function ($paginator) use ($fixture): bool {
+        ->assertViewHas('daftarKehadiran', function ($paginator) use ($fixture): bool {
             return $paginator->getCollection()->pluck('id')->sort()->values()->all()
                 === collect([
-                    $fixture['absensiA']->id,
-                    $fixture['absensiB']->id,
-                    $fixture['absensiCari']->id,
+                    $fixture['anggotaA']->id,
+                    $fixture['anggotaB']->id,
+                    $fixture['anggotaCari']->id,
                 ])->sort()->values()->all();
         })
         ->assertViewHas('pertemuan', function ($meetings) use ($fixture): bool {
@@ -296,9 +297,14 @@ test('pilihan semua kelompok pada absensi menampilkan seluruh catatan instruktur
         ->get(route('absensi-sik.index', ['kelompok_id' => ['']]))
         ->assertOk()
         ->assertViewHas('selectedGroupIds', [])
-        ->assertViewHas('absensi', function ($paginator) use ($fixture): bool {
+        ->assertViewHas('daftarKehadiran', function ($paginator) use ($fixture): bool {
             return $paginator->getCollection()->pluck('id')->sort()->values()->all()
-                === collect(absensiIds($fixture))->sort()->values()->all();
+                === collect([
+                    $fixture['anggotaA']->id,
+                    $fixture['anggotaB']->id,
+                    $fixture['anggotaCari']->id,
+                    $fixture['anggotaOther']->id,
+                ])->sort()->values()->all();
         });
 });
 
@@ -311,18 +317,18 @@ test('pencarian nama dan nim tetap berfungsi bersama filter kelompok pada absens
             'kelompok_id' => [$fixture['groupB']->id],
         ]))
         ->assertOk()
-        ->assertViewHas('absensi', fn ($paginator) => $paginator->getCollection()
+        ->assertViewHas('daftarKehadiran', fn ($paginator) => $paginator->getCollection()
             ->pluck('id')
-            ->all() === [$fixture['absensiB']->id]);
+            ->all() === [$fixture['anggotaB']->id]);
 
     $this->get(route('absensi-sik.index', [
         'q' => $fixture['santriCari']->nomor_induk,
         'kelompok_id' => [$fixture['groupA']->id],
     ]))
         ->assertOk()
-        ->assertViewHas('absensi', fn ($paginator) => $paginator->getCollection()
+        ->assertViewHas('daftarKehadiran', fn ($paginator) => $paginator->getCollection()
             ->pluck('id')
-            ->all() === [$fixture['absensiCari']->id]);
+            ->all() === [$fixture['anggotaCari']->id]);
 });
 
 test('identitas kelompok dan kegiatan tampil benar pada absensi', function () {
@@ -370,25 +376,29 @@ test('identitas kelompok dan kegiatan tampil benar pada absensi', function () {
     $this->actingAs($fixture['instructorUser'])
         ->get(route('absensi-sik.index'))
         ->assertOk()
-        ->assertSee('Kegiatan: teknologi')
         ->assertSee($fixture['groupA']->nama_kelompok)
         ->assertSee($fixture['groupB']->nama_kelompok)
         ->assertSee($groupLain->nama_kelompok)
         ->assertSee($periodeLain->nama_periode)
         ->assertDontSee('</strong><span class="d-block small text-muted">teknologi')
-        ->assertViewHas('absensi', function ($paginator) use ($fixture, $absensiLain): bool {
+        ->assertViewHas('daftarKehadiran', function ($paginator) use ($fixture, $anggotaLain): bool {
             $ids = $paginator->getCollection()->pluck('id');
 
-            return $ids->contains($fixture['absensiA']->id)
-                && $ids->contains($absensiLain->id);
+            return $ids->contains($fixture['anggotaA']->id)
+                && $ids->contains($anggotaLain->id);
         });
+
+    $this->get(route('absensi-sik.detail', $fixture['anggotaA']->id))
+        ->assertOk()
+        ->assertSee('teknologi')
+        ->assertSee($fixture['groupA']->nama_kelompok);
 
     $this->get(route('absensi-sik.index', ['periode_sik_id' => $fixture['period']->id]))
         ->assertOk()
         ->assertViewHas('kelompoks', fn ($groups) => ! $groups->pluck('id')->contains($groupLain->id))
-        ->assertViewHas('absensi', fn ($paginator) => ! $paginator->getCollection()
+        ->assertViewHas('daftarKehadiran', fn ($paginator) => ! $paginator->getCollection()
             ->pluck('id')
-            ->contains($absensiLain->id))
+            ->contains($anggotaLain->id))
         ->assertDontSee($groupLain->nama_kelompok);
 });
 

@@ -29,6 +29,12 @@
                     @csrf
                     @method('PUT')
 
+                    @php
+                        $kelompokDipakai = $kelompok->anggota()->exists()
+                            || $kelompok->kegiatan()->exists()
+                            || \App\Models\Pertemuan::where('kelompok_host_id', $kelompok->id)->exists();
+                    @endphp
+
                     <div class="mb-5">
                         <label class="block text-sm font-medium text-gray-700 mb-2">
                             Periode SIK
@@ -40,10 +46,15 @@
                             @foreach ($periodes as $periode)
                                 <option value="{{ $periode->id }}"
                                     {{ old('periode_sik_id', $kelompok->periode_sik_id) == $periode->id ? 'selected' : '' }}>
-                                    {{ $periode->nama_periode }}
+                                    {{ $periode->nama_periode }} ({{ $periode->status }})
                                 </option>
                             @endforeach
                         </select>
+                        @if ($kelompokDipakai)
+                            <p class="mt-2 text-sm text-amber-700">
+                                Kelompok ini sudah memiliki data terkait. Periode tetap dapat dipilih, tetapi penyimpanan akan ditolak server jika masih ada data turunan untuk menjaga integritas.
+                            </p>
+                        @endif
                     </div>
 
                     <div class="mb-5">

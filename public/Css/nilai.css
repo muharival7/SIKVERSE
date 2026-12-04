@@ -1,9 +1,9 @@
 :root {
     --nilai-maroon: var(--sik-maroon, #760d12);
     --nilai-maroon-dark: #5e090d;
-    --nilai-ink: #292325;
-    --nilai-muted: #817b7c;
-    --nilai-line: #e8dddd;
+    --nilai-ink: var(--sik-ink, #292325);
+    --nilai-muted: var(--sik-muted, #817b7c);
+    --nilai-line: var(--sik-border, #e8dddd);
     --nilai-line-soft: #f2eaea;
 }
 

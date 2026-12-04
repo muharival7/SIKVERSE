@@ -168,9 +168,9 @@ test('admin dashboard tidak menampilkan kartu rekap absensi dosen dan rabu menga
     $this->actingAs($fixture['admin'])
         ->get(route('dashboard.admin'))
         ->assertOk()
-        ->assertDontSee('Kehadiran Dosen')
+        ->assertDontSee('Kehadiran Instruktur')
         ->assertDontSee('Kehadiran Kegiatan Mengaji')
-        ->assertDontSee('Buka Rekap Absensi Dosen')
+        ->assertDontSee('Buka Rekap Absensi Instruktur')
         ->assertDontSee('Buka Rabu Mengaji');
 });
 
@@ -180,7 +180,7 @@ test('menu sidebar rekap absensi dosen dan rabu mengaji tetap tersedia untuk adm
     $this->actingAs($fixture['admin'])
         ->get(route('dashboard.admin'))
         ->assertOk()
-        ->assertSee('Rekap Absensi Dosen')
+        ->assertSee('Rekap Absensi Instruktur')
         ->assertSee('Rabu Mengaji')
         ->assertSee(route('rekap-absensi-dosen.index'))
         ->assertSee(route('rabu-mengaji.index'));

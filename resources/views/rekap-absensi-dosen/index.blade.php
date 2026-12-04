@@ -4,18 +4,18 @@
 <div class="container-fluid py-4 px-4">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
         <div>
-            <span class="text-uppercase fw-bold small" style="color:#760d12;letter-spacing:.12em">Administrasi dosen</span>
-            <h1 class="h2 fw-bold mb-1">Rekap Absensi Dosen</h1>
+            <span class="text-uppercase fw-bold small" style="color:#760d12;letter-spacing:.12em">Administrasi instruktur</span>
+            <h1 class="h2 fw-bold mb-1">Rekap Absensi Instruktur</h1>
             <p class="text-muted mb-0">Rekap kehadiran dihitung dari catatan yang tersimpan di database.</p>
         </div>
         @if ($tableAvailable)
-            <a class="btn btn-outline-danger" href="{{ route('rekap-absensi-dosen.export', array_filter($filters)) }}">Unduh CSV</a>
+            <a class="btn btn-outline-danger" href="{{ route('rekap-absensi-dosen.export', array_filter($filters)) }}">Unduh Excel</a>
         @endif
     </div>
 
     @if (! $tableAvailable)
         <div class="alert alert-info" role="status">
-            Tabel absensi dosen belum tersedia pada database ini. Jalankan migration absensi dosen setelah membuat backup database untuk mengaktifkan rekap.
+            Tabel absensi instruktur belum tersedia pada database ini. Jalankan migration absensi instruktur setelah membuat backup database untuk mengaktifkan rekap.
         </div>
     @else
         @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
@@ -33,9 +33,9 @@
                     </select>
                 </div>
                 <div class="col-12 col-md-5">
-                    <label class="form-label" for="filter-instruktur">Dosen</label>
+                    <label class="form-label" for="filter-instruktur">Instruktur</label>
                     <select id="filter-instruktur" name="infrastruktur_sik_id" class="form-select">
-                        <option value="">Semua dosen</option>
+                        <option value="">Semua instruktur</option>
                         @foreach ($instructors as $dosen)
                             <option value="{{ $dosen->id }}" @selected($filters['infrastruktur_sik_id'] === $dosen->id)>{{ $dosen->nama }}{{ $dosen->nip ? ' · '.$dosen->nip : '' }}</option>
                         @endforeach
@@ -49,23 +49,23 @@
         </form>
 
         <div class="row g-3 mb-4">
-            @foreach ([['Jumlah catatan', $totalMeetings, '#293b17'], ['Hadir', $totalPresent, '#267653'], ['Tidak hadir', $totalAbsent, '#ac7a22'], ['Persentase hadir', number_format($attendancePercentage, 1).'%', '#760d12']] as [$label, $value, $color])
-                <div class="col-6 col-xl-3"><div class="card h-100 border-0 shadow-sm"><div class="card-body"><span class="text-muted">{{ $label }}</span><div class="fs-3 fw-bold" style="color:{{ $color }}">{{ is_numeric($value) ? number_format($value) : $value }}</div></div></div></div>
+            @foreach ([['Hadir', $totalPresent, '#267653'], ['Tidak hadir', $totalAbsent, '#ac7a22'], ['Persentase hadir', number_format($attendancePercentage, 1).'%', '#760d12']] as [$label, $value, $color])
+                <div class="col-6 col-lg-4"><div class="card h-100 border-0 shadow-sm"><div class="card-body"><span class="text-muted">{{ $label }}</span><div class="fs-3 fw-bold" style="color:{{ $color }}">{{ is_numeric($value) ? number_format($value) : $value }}</div></div></div></div>
             @endforeach
         </div>
 
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-header bg-white py-3">
-                <h2 class="h5 mb-0">Ringkasan per dosen</h2>
+                <h2 class="h5 mb-0">Ringkasan per instruktur</h2>
                 <p class="small text-muted mb-0">Jumlah pertemuan pada tabel ini adalah jumlah catatan absensi yang tersimpan dalam filter terpilih.</p>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light"><tr><th>Nama Dosen</th><th>NIP</th><th>Pertemuan</th><th>Hadir</th><th>Tidak hadir</th><th>Persentase</th><th>Aksi</th></tr></thead>
+                    <thead class="table-light"><tr><th>Nama Instruktur</th><th>KODE</th><th>Pertemuan</th><th>Hadir</th><th>Tidak hadir</th><th>Persentase</th><th>Aksi</th></tr></thead>
                     <tbody>
                         @forelse ($profiles as $dosen)
                             <tr>
-                                <td class="fw-semibold">{{ $dosen->nama ?: $dosen->user?->name ?: 'Dosen' }}</td>
+                                <td class="fw-semibold">{{ $dosen->nama ?: $dosen->user?->name ?: 'Instruktur' }}</td>
                                 <td>{{ $dosen->nip ?: '—' }}</td>
                                 <td>{{ number_format($dosen->attendance_meetings) }}</td>
                                 <td class="text-success fw-semibold">{{ number_format($dosen->attendance_present) }}</td>
@@ -74,7 +74,7 @@
                                 <td><a class="btn btn-sm btn-outline-danger" href="{{ route('rekap-absensi-dosen.show', [$dosen, ...array_filter(['periode_sik_id' => $filters['periode_sik_id']])]) }}">Detail riwayat</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="text-center text-muted py-4">Belum ada data dosen.</td></tr>
+                            <tr><td colspan="7" class="text-center text-muted py-4">Belum ada data instruktur.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -82,14 +82,14 @@
         </div>
 
         <div class="card border-0 shadow-sm mb-4">
-            <div class="card-header bg-white py-3"><h2 class="h5 mb-0">Catat absensi dosen</h2></div>
+            <div class="card-header bg-white py-3"><h2 class="h5 mb-0">Catat absensi instruktur</h2></div>
             <div class="card-body">
                 <form method="POST" action="{{ route('rekap-absensi-dosen.store') }}" class="row g-3">
                     @csrf
                     <div class="col-12 col-md-6 col-xl-3">
-                        <label for="infrastruktur_sik_id" class="form-label">Dosen *</label>
+                        <label for="infrastruktur_sik_id" class="form-label">Instruktur *</label>
                         <select id="infrastruktur_sik_id" name="infrastruktur_sik_id" class="form-select" required>
-                            <option value="">Pilih dosen</option>
+                            <option value="">Pilih instruktur</option>
                             @foreach ($activeInstructors as $dosen)
                                 <option value="{{ $dosen->id }}" @selected(old('infrastruktur_sik_id') == $dosen->id)>{{ $dosen->nama }}{{ $dosen->nip ? ' · '.$dosen->nip : '' }}</option>
                             @endforeach
@@ -131,15 +131,15 @@
         </div>
 
         <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white py-3"><h2 class="h5 mb-0">Riwayat absensi dosen</h2></div>
+            <div class="card-header bg-white py-3"><h2 class="h5 mb-0">Riwayat absensi instruktur</h2></div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light"><tr><th>Tanggal</th><th>Nama Dosen</th><th>NIP</th><th>Jam Masuk</th><th>Jam Pulang</th><th>Status</th><th>Keterangan</th></tr></thead>
+                    <thead class="table-light"><tr><th>Tanggal</th><th>Nama Instruktur</th><th>KODE</th><th>Jam Masuk</th><th>Jam Pulang</th><th>Status</th><th>Keterangan</th></tr></thead>
                     <tbody>
                         @forelse ($absensi as $catatan)
                             <tr>
                                 <td>{{ $catatan->tanggal->format('d/m/Y') }}</td>
-                                <td>{{ $catatan->instruktur?->nama ?? $catatan->instruktur?->user?->name ?? 'Dosen' }}</td>
+                                <td>{{ $catatan->instruktur?->nama ?? $catatan->instruktur?->user?->name ?? 'Instruktur' }}</td>
                                 <td>{{ $catatan->instruktur?->nip ?: '—' }}</td>
                                 <td>{{ $catatan->waktu_masuk ?: '—' }}</td>
                                 <td>{{ $catatan->waktu_pulang ?: '—' }}</td>
@@ -147,7 +147,7 @@
                                 <td>{{ $catatan->keterangan ?: '—' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="text-center text-muted py-5">Belum ada data kehadiran dosen untuk filter ini.</td></tr>
+                            <tr><td colspan="7" class="text-center text-muted py-5">Belum ada data kehadiran instruktur untuk filter ini.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

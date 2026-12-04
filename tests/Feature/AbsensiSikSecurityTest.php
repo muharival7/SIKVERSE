@@ -317,3 +317,30 @@ test('a valid attendance record is stored and the recap remains consistent', fun
     expect(RekapKehadiranSik::count())->toBe(1);
     expect(RiwayatAbsensi::count())->toBe(0);
 });
+
+test('inactive instructor cannot mark regular meeting as completed', function () {
+    $fixture = createAbsensiSecurityFixture();
+    $pertemuan = Pertemuan::create([
+        'kegiatan_id' => $fixture['kegiatan']->id,
+        'pertemuan_ke' => 8,
+        'kelompok_host_id' => $fixture['memberKelompok']->id,
+        'tanggal' => now()->subDay()->toDateString(),
+        'status' => 'Terjadwal',
+    ]);
+
+    $inactiveUser = User::factory()->create(['role' => UserRole::InfrastrukturSik]);
+    InfrastrukturSik::create([
+        'user_id' => $inactiveUser->id,
+        'nama' => 'Instruktur Nonaktif',
+        'status' => 'Tidak Aktif',
+    ]);
+
+    $this->actingAs($inactiveUser)
+        ->post(route('absensi-sik.pertemuan.selesai', $pertemuan))
+        ->assertForbidden();
+
+    $this->assertDatabaseHas('pertemuan', [
+        'id' => $pertemuan->id,
+        'status' => 'Terjadwal',
+    ]);
+});

@@ -42,6 +42,12 @@
         Kelompok baru tidak dibuat otomatis dan kelompok yang sudah ada tidak diganti tanpa pilihan Anda. Pilih kelompok Aktif yang sesuai dengan periode pada baris Excel, lalu tekan <strong>Periksa ulang</strong>. Jika kelompok belum tersedia, baris tetap ditandai <strong>Perlu diperbaiki</strong> dan tidak dapat diimpor.
     </div>
 
+    @if ($selectedPeriod !== null)
+        <div class="alert alert-warning" role="note">
+            Periode import yang dipilih: <strong>{{ $selectedPeriod->nama_periode }}</strong>. Periode ini hanya digunakan untuk baris yang tidak memuat periode pada file; periode yang tertulis di file tetap menjadi acuan utama.
+        </div>
+    @endif
+
     @if ($errors->any())
         <div class="alert alert-danger" role="alert"><strong>Koreksi belum dapat diproses.</strong><ul class="mb-0 mt-2">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
     @endif

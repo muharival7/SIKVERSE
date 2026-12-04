@@ -26,7 +26,7 @@
         </div>
         <div class="col-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100"><div class="card-body">
-                <div class="small text-muted">Mata Pelajaran</div>
+                <div class="small text-muted">Materi</div>
                 <div class="fs-3 fw-bold">{{ number_format($summary['total_mata_pelajaran']) }}</div>
             </div></div>
         </div>
@@ -89,8 +89,8 @@
                     <tr>
                         <th>No</th>
                         <th>Nama Santri</th>
-                        <th>Nomor Induk</th>
-                        <th>Mata Pelajaran</th>
+                        <th>NIM</th>
+                        <th>Materi</th>
                         <th>Semester</th>
                         <th>Tahun Ajaran</th>
                         <th>Nilai</th>
