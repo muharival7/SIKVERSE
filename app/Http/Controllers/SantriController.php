@@ -24,14 +24,12 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Throwable;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class SantriController extends Controller
 {
-    public function __construct(private readonly SantriImportService $importService)
-    {
-    }
+    public function __construct(private readonly SantriImportService $importService) {}
 
     public function index(Request $request): View
     {
@@ -356,9 +354,7 @@ class SantriController extends Controller
     {
         abort_unless((int) $batch->user_id === (int) $request->user()->id, 403);
 
-        $isStale = $batch->status === SantriImportStatus::Diproses
-            && $batch->started_at !== null
-            && $batch->started_at->lt(now()->subMinutes(15));
+        $isStale = $batch->isStale();
 
         abort_unless($isStale, 422);
 
@@ -448,7 +444,6 @@ class SantriController extends Controller
             'selectedPeriod' => $selectedPeriod,
         ]);
     }
-
 
     public function store(Request $request): RedirectResponse
     {

@@ -29,10 +29,10 @@
                 <div class="small mt-1">Akun santri dibuat dalam satu transaksi. Jangan tutup halaman ini sampai status berubah.</div>
             </div>
         </div>
-        @if ($batch->started_at !== null && $batch->started_at->lt(now()->subMinutes(15)))
+        @if ($batch->isStale())
             <div class="alert alert-warning">
                 <strong>Proses terlihat berhenti.</strong>
-                <div class="small mt-1 mb-2">Batch ini sudah berjalan lebih dari 15 menit tanpa pembaruan. Pastikan worker queue aktif sebelum menjalankan ulang proses.</div>
+                <div class="small mt-1 mb-2">Batch ini sudah berjalan lebih dari {{ \App\Models\SantriImportBatch::STALE_AFTER_MINUTES }} menit tanpa pembaruan. Pastikan worker queue aktif sebelum menjalankan ulang proses.</div>
                 <form method="POST" action="{{ route('santris.import.retry', $batch) }}">
                     @csrf
                     <button class="btn btn-sm btn-outline-danger" type="submit">Jalankan ulang proses</button>
@@ -85,7 +85,7 @@
     @endif
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span class="small text-muted">Kemajuan diperbarui otomatis setiap 5 detik selama proses berjalan.</span>
+        <span class="small text-muted">{{ $batch->status->isFinished() ? 'Proses sudah selesai.' : 'Kemajuan diperbarui otomatis setiap 5 detik selama proses berjalan.' }}</span>
         <div class="d-flex flex-wrap gap-2">
             <a class="btn btn-outline-secondary" href="{{ route('santris.import.status', $batch) }}">Muat ulang status</a>
             @if ($batch->status->isFinished())
@@ -96,10 +96,15 @@
 </div>
 @endsection
 
-@unless ($batch->status->isFinished())
+@php
+    $shouldRefresh = $batch->status === \App\Enums\SantriImportStatus::Menunggu
+        || ($batch->status === \App\Enums\SantriImportStatus::Diproses && ! $batch->isStale());
+@endphp
+
+@if ($shouldRefresh)
     @push('scripts')
     <script>
         window.setTimeout(() => window.location.reload(), 5000);
     </script>
     @endpush
-@endunless
+@endif

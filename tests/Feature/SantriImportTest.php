@@ -1,14 +1,22 @@
 <?php
 
+use App\Enums\SantriImportStatus;
 use App\Enums\UserRole;
+use App\Jobs\ProcessSantriImport;
+use App\Jobs\SendSantriImportVerificationEmails;
 use App\Models\AnggotaPeriodeSik;
 use App\Models\InfrastrukturSik;
 use App\Models\Kelompok;
 use App\Models\PeriodeSik;
 use App\Models\Santri;
+use App\Models\SantriImportBatch;
 use App\Models\User;
+use App\Notifications\VerifyEmailCodeNotification;
 use App\Services\SantriSpreadsheet;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -141,6 +149,23 @@ function createSantriImportGroup(string $groupName = 'Teknologi'): array
     return compact('period', 'instructor', 'group');
 }
 
+/**
+ * Menekan tombol import dan memastikan admin diarahkan ke halaman status batch.
+ * Pada test, QUEUE_CONNECTION=sync sehingga job selesai sebelum respons kembali.
+ */
+function commitSantriImportBatch(string $importToken): SantriImportBatch
+{
+    $response = test()->post(route('santris.import.commit'), ['import_token' => $importToken]);
+    $batch = SantriImportBatch::query()
+        ->where('import_token', $importToken)
+        ->latest('id')
+        ->firstOrFail();
+
+    $response->assertRedirect(route('santris.import.status', $batch));
+
+    return $batch->refresh();
+}
+
 test('admin can download a structurally valid XLSX template with supported headers', function () {
     $admin = User::factory()->create(['role' => UserRole::Admin]);
 
@@ -190,10 +215,11 @@ test('admin can preview and commit valid rows while duplicate and invalid rows a
     $token = session('santri_import_token');
     expect($token)->toBeString();
 
-    $this->post(route('santris.import.commit'), ['import_token' => $token])
-        ->assertRedirect(route('santris.index'))
-        ->assertSessionHas('import_result', fn (array $result): bool => $result['created'] === 2
-            && $result['failed'] === 2);
+    $batch = commitSantriImportBatch($token);
+
+    expect($batch->status)->toBe(SantriImportStatus::Berhasil)
+        ->and($batch->created_count)->toBe(2)
+        ->and($batch->failed_count)->toBe(2);
 
     expect(Santri::query()->count())->toBe(2)
         ->and(User::query()->where('role', UserRole::Santri->value)->count())->toBe(2)
@@ -208,11 +234,11 @@ test('admin can preview and commit valid rows while duplicate and invalid rows a
     expect($importedSantri->nomor_induk)->toBe('001234')
         ->and($importedSantri->jenis_kelamin)->toBeNull();
 
-    $credentialsToken = session('santri_credentials_token');
+    $credentialsToken = $batch->credentials_token;
     expect($credentialsToken)->toBeString();
     $credentials = $this->get(route('santris.import.credentials', $credentialsToken));
     $credentials->assertOk()->assertHeader('content-disposition', 'attachment; filename=kredensial-santri.csv');
-    expect(session('santri_credentials_token'))->toBeNull();
+    expect($batch->fresh()->credentials_token)->toBeNull();
 });
 
 test('admin sees invalid NIM in import preview and does not create santri', function () {
@@ -258,7 +284,8 @@ test('admin can import hundreds of santri without creating groups or touching ex
 
     $preview = $this->actingAs($admin)->post(route('santris.import.preview'), ['file' => makeSantriImportUpload($rows)]);
     $preview->assertOk()->assertViewHas('preview', fn (array $data): bool => $data['valid'] === 200 && $data['invalid'] === 0);
-    $this->post(route('santris.import.commit'), ['import_token' => session('santri_import_token')])->assertRedirect(route('santris.index'));
+    $batch = commitSantriImportBatch(session('santri_import_token'));
+    expect($batch->created_count)->toBe(200);
 
     expect(Santri::query()->count())->toBe(200)
         ->and(User::query()->where('role', UserRole::Santri->value)->count())->toBe(200)
@@ -291,9 +318,7 @@ test('workbook titles, sheet selection, header aliases and empty rows are parsed
     });
     expect(Santri::query()->count())->toBe(0);
 
-    $this->post(route('santris.import.commit'), [
-        'import_token' => session('santri_import_token'),
-    ])->assertRedirect(route('santris.index'));
+    commitSantriImportBatch(session('santri_import_token'));
 
     $santri = Santri::query()->where('nomor_induk', '001240')->firstOrFail();
     expect($santri->jenis_kelamin)->toBeNull()
@@ -343,10 +368,10 @@ test('database duplicates, missing required fields and unknown groups never get 
         ->and(User::findOrFail($oldUser->id)->name)->toBe('Nama Lama')
         ->and(Kelompok::query()->count())->toBe(1);
 
-    $this->post(route('santris.import.commit'), ['import_token' => session('santri_import_token')])
-        ->assertRedirect(route('santris.index'))
-        ->assertSessionHas('import_result', fn (array $result): bool => $result['created'] === 1
-            && $result['failed'] === 3);
+    $batch = commitSantriImportBatch(session('santri_import_token'));
+
+    expect($batch->created_count)->toBe(1)
+        ->and($batch->failed_count)->toBe(3);
 
     $oldUser->refresh();
     expect(Santri::query()->count())->toBe(2)
@@ -656,9 +681,8 @@ test('admin can correct a mistyped group name and recheck before importing', fun
         'corrections' => [0 => ['kelompok' => (string) $setup['group']->id]],
     ])->assertOk()->assertViewHas('preview', fn (array $data): bool => $data['valid'] === 1 && $data['invalid'] === 0);
 
-    $this->post(route('santris.import.commit'), ['import_token' => $token])
-        ->assertRedirect(route('santris.index'))
-        ->assertSessionHas('import_result', fn (array $result): bool => $result['created'] === 1);
+    $batch = commitSantriImportBatch($token);
+    expect($batch->created_count)->toBe(1);
 
     $santri = Santri::query()->where('nomor_induk', '001300')->firstOrFail();
     $membership = AnggotaPeriodeSik::query()->where('santri_id', $santri->id)->firstOrFail();
@@ -704,8 +728,7 @@ test('inactive group is flagged for correction and is never activated or replace
         'corrections' => [0 => ['kelompok' => (string) $setup['group']->id]],
     ])->assertOk()->assertViewHas('preview', fn (array $data): bool => $data['valid'] === 1);
 
-    $this->post(route('santris.import.commit'), ['import_token' => $token])
-        ->assertRedirect(route('santris.index'));
+    commitSantriImportBatch($token);
 
     expect(AnggotaPeriodeSik::query()->firstOrFail()->kelompok_id)->toBe($setup['group']->id)
         ->and(Kelompok::query()->count())->toBe(2)
@@ -839,8 +862,7 @@ test('admin correction selects another active group in the same period and is sa
             && $data['rows'][0]['data']['existing_group_id'] === $replacement->id;
     });
 
-    $this->post(route('santris.import.commit'), ['import_token' => $token])
-        ->assertRedirect(route('santris.index'));
+    commitSantriImportBatch($token);
 
     $santri = Santri::query()->where('nomor_induk', '001313')->firstOrFail();
     expect(AnggotaPeriodeSik::query()->where('santri_id', $santri->id)->value('kelompok_id'))->toBe($replacement->id)
@@ -934,9 +956,8 @@ test('valid rows are still imported untouched while only the selected row is cor
         'corrections' => [1 => ['kelompok' => (string) $replacement->id]],
     ])->assertOk()->assertViewHas('preview', fn (array $data): bool => $data['valid'] === 2 && $data['total'] === 2);
 
-    $this->post(route('santris.import.commit'), ['import_token' => $token])
-        ->assertRedirect(route('santris.index'))
-        ->assertSessionHas('import_result', fn (array $result): bool => $result['created'] === 2);
+    $batch = commitSantriImportBatch($token);
+    expect($batch->created_count)->toBe(2);
 
     $first = Santri::query()->where('nomor_induk', '001316')->firstOrFail();
     $second = Santri::query()->where('nomor_induk', '001317')->firstOrFail();
@@ -1062,8 +1083,7 @@ test('admin-selected period is used when the file has no period and no new perio
             && $data['rows'][0]['data']['periode_sik_id'] === $setup['period']->id
             && $data['rows'][0]['data']['periode_label'] === 'ganjil_2026');
 
-    $this->post(route('santris.import.commit'), ['import_token' => session('santri_import_token')])
-        ->assertRedirect(route('santris.index'));
+    commitSantriImportBatch(session('santri_import_token'));
 
     expect(PeriodeSik::query()->count())->toBe($periodCount)
         ->and(AnggotaPeriodeSik::query()->firstOrFail()->periode_sik_id)->toBe($setup['period']->id);
@@ -1115,9 +1135,12 @@ test('import is transactional and leaves no partial accounts when saving fails',
         throw new RuntimeException('Simulasi kegagalan penyimpanan.');
     });
 
-    $this->post(route('santris.import.commit'), ['import_token' => session('santri_import_token')])
-        ->assertRedirect(route('santris.import'))
-        ->assertSessionHas('import_failure');
+    $batch = commitSantriImportBatch(session('santri_import_token'));
+
+    expect($batch->status)->toBe(SantriImportStatus::Gagal)
+        ->and($batch->error_message)->not->toBeNull()
+        ->and($batch->credentials_token)->toBeNull()
+        ->and(Storage::disk('local')->exists($batch->file_path))->toBeFalse();
 
     expect(Santri::query()->count())->toBe(0)
         ->and(User::query()->where('role', UserRole::Santri->value)->count())->toBe(0)
@@ -1166,4 +1189,152 @@ test('duplicate nim and group from another period show explicit rejection reason
                 && $wrongPeriod['category'] === 'invalid'
                 && str_contains(implode(' ', $wrongPeriod['reasons']), 'Kelompok tidak sesuai periode.');
         });
+});
+
+test('admin commit only enqueues a batch and duplicate submit reuses the same batch', function () {
+    config()->set('sik.auth.require_email_verification', false);
+    Storage::fake('local');
+    Queue::fake();
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    createSantriImportGroup();
+
+    $this->actingAs($admin)->post(route('santris.import.preview'), ['file' => makeSantriImportUpload([
+        ['001500', 'Antre Satu', 'Sistem Informasi', 'Teknologi', 'ganjil_2026', 'Aktif', 'antre-satu@example.test'],
+        ['001501', 'Antre Dua', 'Sistem Informasi', 'Teknologi', 'ganjil_2026', 'Aktif', 'antre-dua@example.test'],
+    ])])->assertOk();
+
+    $token = session('santri_import_token');
+    $batch = commitSantriImportBatch($token);
+
+    expect($batch->status)->toBe(SantriImportStatus::Menunggu)
+        ->and($batch->created_count)->toBeNull()
+        ->and(Santri::query()->count())->toBe(0)
+        ->and(User::query()->where('role', UserRole::Santri->value)->count())->toBe(0)
+        ->and(Storage::disk('local')->exists($batch->file_path))->toBeTrue();
+
+    Queue::assertPushedTimes(ProcessSantriImport::class, 1);
+    Queue::assertPushed(ProcessSantriImport::class, fn (ProcessSantriImport $job): bool => $job->batchId === $batch->id);
+
+    $this->post(route('santris.import.commit'), ['import_token' => $token])
+        ->assertRedirect(route('santris.import.status', $batch));
+
+    expect(SantriImportBatch::query()->count())->toBe(1);
+    Queue::assertPushedTimes(ProcessSantriImport::class, 1);
+});
+
+test('only the owning admin can view or retry an import batch', function () {
+    $owner = User::factory()->create(['role' => UserRole::Admin]);
+    $otherAdmin = User::factory()->create(['role' => UserRole::Admin]);
+    $santri = User::factory()->create(['role' => UserRole::Santri]);
+    $batch = SantriImportBatch::factory()->create(['user_id' => $owner->id]);
+
+    $this->actingAs($otherAdmin)
+        ->get(route('santris.import.status', $batch))
+        ->assertForbidden();
+
+    $this->actingAs($otherAdmin)
+        ->post(route('santris.import.retry', $batch))
+        ->assertForbidden();
+
+    $this->actingAs($santri)
+        ->get(route('santris.import.status', $batch))
+        ->assertForbidden();
+
+    $this->actingAs($owner)
+        ->get(route('santris.import.status', $batch))
+        ->assertOk()
+        ->assertSee('Import Santri dari Excel')
+        ->assertSee('Menunggu');
+});
+
+test('imported passwords stay hashed while the one-time credentials CSV holds the plaintext copy', function () {
+    config()->set('sik.auth.require_email_verification', false);
+    Storage::fake('local');
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    createSantriImportGroup();
+
+    $this->actingAs($admin)->post(route('santris.import.preview'), ['file' => makeSantriImportUpload([
+        ['001510', 'Akun Hash', 'Sistem Informasi', 'Teknologi', 'ganjil_2026', 'Aktif', 'akun-hash@example.test'],
+    ])])->assertOk();
+
+    $batch = commitSantriImportBatch(session('santri_import_token'));
+    $user = User::query()->where('email', 'akun-hash@example.test')->firstOrFail();
+    $credentialPath = 'imports/santri-credentials/'.$admin->id.'/'.$batch->credentials_token.'.csv';
+
+    expect(Storage::disk('local')->exists($credentialPath))->toBeTrue();
+
+    $lines = array_values(array_filter(explode("\n", trim(Storage::disk('local')->get($credentialPath)))));
+    $password = str_getcsv($lines[1])[2];
+
+    expect($user->password)->not->toBe($password)
+        ->and(str_starts_with($user->password, '$2y$'))->toBeTrue()
+        ->and(Hash::check($password, $user->password))->toBeTrue();
+
+    $this->get(route('santris.import.status', $batch))
+        ->assertOk()
+        ->assertSee('Import berhasil.')
+        ->assertDontSee($password);
+
+    $this->get(route('santris.import.credentials', $batch->credentials_token))
+        ->assertOk()
+        ->assertHeader('content-disposition', 'attachment; filename=kredensial-santri.csv');
+
+    expect($batch->fresh()->credentials_token)->toBeNull();
+
+    $this->get(route('santris.import.credentials', $batch->credentials_token))
+        ->assertForbidden();
+});
+
+test('running the same batch job twice never duplicates accounts or files', function () {
+    config()->set('sik.auth.require_email_verification', false);
+    Storage::fake('local');
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    createSantriImportGroup();
+
+    $this->actingAs($admin)->post(route('santris.import.preview'), ['file' => makeSantriImportUpload([
+        ['001520', 'Sekali Proses', 'Sistem Informasi', 'Teknologi', 'ganjil_2026', 'Aktif', 'sekali-proses@example.test'],
+    ])])->assertOk();
+
+    $batch = commitSantriImportBatch(session('santri_import_token'));
+    $credentialsToken = $batch->credentials_token;
+
+    expect($batch->status)->toBe(SantriImportStatus::Berhasil)
+        ->and(Storage::disk('local')->exists($batch->file_path))->toBeFalse();
+
+    ProcessSantriImport::dispatchSync($batch->id);
+
+    expect(Santri::query()->count())->toBe(1)
+        ->and(User::query()->where('role', UserRole::Santri->value)->count())->toBe(1)
+        ->and(AnggotaPeriodeSik::query()->count())->toBe(1)
+        ->and($batch->fresh()->created_count)->toBe(1)
+        ->and($batch->fresh()->credentials_token)->toBe($credentialsToken);
+});
+
+test('re-running import and verification jobs does not resend verification emails', function () {
+    config()->set('sik.auth.require_email_verification', true);
+    Storage::fake('local');
+    Notification::fake();
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    createSantriImportGroup();
+
+    $this->actingAs($admin)->post(route('santris.import.preview'), ['file' => makeSantriImportUpload([
+        ['001530', 'Verifikasi Sekali', 'Sistem Informasi', 'Teknologi', 'ganjil_2026', 'Aktif', 'verifikasi-sekali@example.test'],
+    ])])->assertOk();
+
+    $batch = commitSantriImportBatch(session('santri_import_token'));
+    $user = User::query()->where('email', 'verifikasi-sekali@example.test')->firstOrFail();
+
+    expect($batch->status)->toBe(SantriImportStatus::Berhasil)
+        ->and($batch->verification_emails_dispatched_at)->not->toBeNull()
+        ->and($user->email_verified_at)->toBeNull();
+
+    Notification::assertSentToTimes($user, VerifyEmailCodeNotification::class, 1);
+
+    ProcessSantriImport::dispatchSync($batch->id);
+    SendSantriImportVerificationEmails::dispatchSync($batch->id);
+
+    expect(Santri::query()->count())->toBe(1)
+        ->and(User::query()->where('role', UserRole::Santri->value)->count())->toBe(1);
+
+    Notification::assertSentToTimes($user, VerifyEmailCodeNotification::class, 1);
 });

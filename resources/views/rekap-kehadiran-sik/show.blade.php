@@ -79,7 +79,7 @@
                     @endphp
                     <div>
                         <span class="badge rounded-pill {{ $badge }}">{{ $statusKehadiran }}</span>
-                        <div class="small text-muted mt-1">Ambang {{ $minimumPercentageDisplay }} dari pertemuan Terlaksana.</div>
+                        <div class="small text-muted mt-1">Batas {{ $minimumPercentageDisplay }} dari pertemuan Terlaksana.</div>
                     </div>
                 </div>
             </div>

@@ -7,6 +7,7 @@ use App\Models\SantriImportBatch;
 use App\Models\User;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Throwable;
 
 class SendSantriImportVerificationEmails implements ShouldQueue
 {
@@ -20,9 +21,7 @@ class SendSantriImportVerificationEmails implements ShouldQueue
 
     public int $timeout = 1800;
 
-    public function __construct(public readonly int $batchId)
-    {
-    }
+    public function __construct(public readonly int $batchId) {}
 
     public function handle(): void
     {
@@ -56,7 +55,11 @@ class SendSantriImportVerificationEmails implements ShouldQueue
             ->cursor();
 
         foreach ($users as $user) {
-            $user->sendEmailVerificationNotification();
+            try {
+                $user->sendEmailVerificationNotification();
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }
     }
 }

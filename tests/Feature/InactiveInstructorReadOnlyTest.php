@@ -107,8 +107,7 @@ function readOnlyNilaiPayload(array $fixture): array
 {
     return [
         'santri_id' => $fixture['santri']->id,
-        'jenis_nilai' => 'Harian',
-        'nama_mapel' => 'Nilai Akses '.$fixture['suffix'],
+        'jenis_nilai' => 'Ujian',
         'semester' => '1',
         'tahun_ajaran' => '2026/2027',
         'nilai' => 85,
@@ -377,6 +376,18 @@ test('dosen aktif masih dapat memakai endpoint tulis yang menjadi hak aksesnya',
         'pertemuan_ke' => 2,
         'tanggal' => '2026-01-02',
         'status' => 'Terjadwal',
+    ]);
+    $pertemuanHadir = Pertemuan::query()->create([
+        'kegiatan_id' => $fixture['kegiatan']->id,
+        'pertemuan_ke' => 3,
+        'tanggal' => '2026-01-03',
+        'status' => 'Terlaksana',
+    ]);
+    AbsensiSik::query()->create([
+        'anggota_periode_sik_id' => $fixture['anggota']->id,
+        'pertemuan_id' => $pertemuanHadir->id,
+        'metode_absensi' => 'Manual',
+        'status' => 'Hadir',
     ]);
 
     $this->actingAs($fixture['user'])

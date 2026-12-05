@@ -25,33 +25,6 @@
     </div>
     </div>
 
-    @php
-        $totalPertemuan = (int) ($summary->total_pertemuan ?? 0);
-        $totalHadir = (int) ($summary->total_hadir ?? 0);
-        $persentase = $totalPertemuan > 0 ? round(($totalHadir / $totalPertemuan) * 100, 1) : 0;
-    @endphp
-
-    <div class="row g-3 mb-4">
-        @foreach ([
-            ['Total Hadir', $totalHadir],
-            ['Total Izin', (int) ($summary->total_izin ?? 0)],
-            ['Total Sakit', (int) ($summary->total_sakit ?? 0)],
-            ['Total Alpha', (int) ($summary->total_alpha ?? 0)],
-            ['Persentase hadir', number_format($persentase, 1, ',', '.').'%'],
-        ] as [$label, $value])
-            <div class="col-6 col-md-4 col-lg">
-                <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body">
-                        <div class="text-muted small">{{ $label }}</div>
-                        <div class="fs-4 fw-bold" style="color:#760d12">
-                            {{ is_numeric($value) ? number_format($value) : $value }}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        @endforeach
-    </div>
-
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
             <form method="GET" action="{{ route('rabu-mengaji.index') }}" class="row g-3 align-items-end">

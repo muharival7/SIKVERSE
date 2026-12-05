@@ -3,6 +3,7 @@
 use App\Enums\UserRole;
 use App\Models\Santri;
 use App\Models\User;
+use Illuminate\Support\Facades\File;
 
 function createSantriSearchFixture(): array
 {
@@ -75,4 +76,32 @@ test('kata kunci pencarian santri dibatasi maksimal 100 karakter', function () {
         ->get(route('santris.index', ['search' => str_repeat('a', 101)]))
         ->assertRedirect(route('santris.index'))
         ->assertSessionHasErrors('search');
+});
+
+test('toolbar data santri menampilkan aksi utama, aksi pendukung, dan css responsif', function () {
+    $fixture = createSantriSearchFixture();
+
+    $this->actingAs($fixture['admin'])
+        ->get(route('santris.index'))
+        ->assertOk()
+        ->assertSee('santri-toolbar', false)
+        ->assertSee('Tambah Santri')
+        ->assertSee('Import Excel')
+        ->assertSee(route('santris.create'), false)
+        ->assertSee(route('santris.import'), false)
+        ->assertSee(route('kelompok.index'), false)
+        ->assertSee(route('anggota-periode-sik.create'), false)
+        ->assertSee(route('periode-sik.index'), false)
+        ->assertSee(route('nilai.index'), false)
+        ->assertSee('Css/santri.css', false);
+
+    $css = File::get(public_path('Css/santri.css'));
+
+    expect($css)
+        ->toContain('.santri-toolbar')
+        ->toContain('.santri-btn--primary')
+        ->toContain('.santri-btn--import')
+        ->toContain('.santri-btn--support')
+        ->toContain('@media (max-width: 767.98px)')
+        ->toContain('@media (max-width: 575.98px)');
 });

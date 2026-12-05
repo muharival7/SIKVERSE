@@ -1,5 +1,19 @@
 <div class="row g-3">
     <div class="col-md-6"><label class="form-label" for="kegiatan_id">Kegiatan</label><select class="form-select @error('kegiatan_id') is-invalid @enderror" name="kegiatan_id" id="kegiatan_id" required><option value="">Pilih kegiatan</option>@foreach ($kegiatan as $activity)<option value="{{ $activity->id }}" data-periode="{{ $activity->periode_sik_id }}" data-kelompok="{{ $activity->kelompok_id }}" data-shared="{{ in_array($activity->id, $sharedActivityIds, true) ? '1' : '0' }}" @selected((string) old('kegiatan_id', $item?->kegiatan_id) === (string) $activity->id)>{{ $activity->nama_kegiatan }} — {{ $activity->periode?->nama_periode }}</option>@endforeach</select>@error('kegiatan_id')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
+    <div class="col-md-6">
+        <label class="form-label" for="ruang_belajar">Ruang Belajar</label>
+        @php($ruangTerpilih = (string) old('ruang_belajar', $item?->ruang_belajar ?? $item?->kegiatan?->jenis_kegiatan ?? ''))
+        <select class="form-select @error('ruang_belajar') is-invalid @enderror" name="ruang_belajar" id="ruang_belajar">
+            <option value="">Pilih ruang belajar</option>
+            @foreach ($ruangBelajar as $kode => $label)
+                <option value="{{ $kode }}" @selected($ruangTerpilih === $kode)>{{ $label }}</option>
+            @endforeach
+            @if ($ruangTerpilih !== '' && ! array_key_exists($ruangTerpilih, $ruangBelajar))
+                <option value="{{ $ruangTerpilih }}" selected>{{ $ruangTerpilih }} (data lama)</option>
+            @endif
+        </select>
+        @error('ruang_belajar')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    </div>
     <div class="col-md-6"><label class="form-label" for="pertemuan_ke">Nomor Pertemuan</label><input class="form-control @error('pertemuan_ke') is-invalid @enderror" type="number" min="1" max="255" name="pertemuan_ke" id="pertemuan_ke" value="{{ old('pertemuan_ke', $item?->pertemuan_ke) }}" required>@error('pertemuan_ke')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
     <div class="col-md-6"><label class="form-label" for="tanggal">Tanggal</label><input class="form-control @error('tanggal') is-invalid @enderror" type="date" name="tanggal" id="tanggal" value="{{ old('tanggal', $item?->tanggal?->format('Y-m-d')) }}" required>@error('tanggal')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
     <div class="col-md-3"><label class="form-label" for="waktu_mulai">Waktu Mulai</label><input class="form-control @error('waktu_mulai') is-invalid @enderror" type="time" name="waktu_mulai" id="waktu_mulai" value="{{ old('waktu_mulai', $item?->waktu_mulai) }}">@error('waktu_mulai')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>

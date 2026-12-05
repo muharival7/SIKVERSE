@@ -23,10 +23,20 @@ test('invalid credentials show the login error below the input and mark the fiel
         'login' => $user->email,
         'password' => 'wrong-password',
     ])->assertOk()
-        ->assertSee('These credentials do not match our records.')
+        ->assertSee('Username atau kata sandi yang Anda masukkan tidak sesuai. Silakan periksa kembali.')
         ->assertSee('class="sik-login-control is-invalid"', false)
         ->assertSee('id="login-error" role="alert"', false)
         ->assertSee('data-password-toggle', false);
+
+    $this->assertGuest();
+});
+
+test('unknown username or student number shows the same Indonesian login error', function () {
+    $this->followingRedirects()->from('/login')->post('/login', [
+        'login' => 'SIK-TIDAK-TERDAFTAR',
+        'password' => 'wrong-password',
+    ])->assertOk()
+        ->assertSee('Username atau kata sandi yang Anda masukkan tidak sesuai. Silakan periksa kembali.');
 
     $this->assertGuest();
 });

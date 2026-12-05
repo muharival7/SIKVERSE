@@ -35,9 +35,9 @@ class AttendanceRecapService
 
     public const GRADUATION_NO_MEETINGS = 'Belum ada pertemuan terlaksana';
 
-    public const GRADUATION_UNMET = 'Belum memenuhi ambang kehadiran';
+    public const GRADUATION_UNMET = 'Belum memenuhi batas kehadiran';
 
-    public const GRADUATION_MET = 'Memenuhi ambang kehadiran';
+    public const GRADUATION_MET = 'Memenuhi batas kehadiran';
 
     public const GRADUATION_PENDING = 'Belum Ditentukan';
 
@@ -407,7 +407,7 @@ class AttendanceRecapService
     }
 
     /**
-     * Pesan kegagalan ambang yang dipakai oleh syarat mengikuti ujian.
+     * Pesan kegagalan batas yang dipakai oleh syarat mengikuti ujian.
      *
      * @param  array<string, mixed>  $metric
      */
@@ -416,14 +416,14 @@ class AttendanceRecapService
         $minimum = $this->formatPercentage($this->minimumPercentage()).'%';
 
         if (! (bool) $metric['tersedia']) {
-            return 'Belum memenuhi ambang kehadiran untuk ujian; belum ada pertemuan Terlaksana yang dapat dijadikan dasar evaluasi; ambang '.$minimum.'.';
+            return 'Belum memenuhi batas kehadiran untuk ujian; belum ada pertemuan Terlaksana yang dapat dijadikan dasar evaluasi; batas '.$minimum.'.';
         }
 
         if ($metric['status'] === self::STATUS_NO_ATTENDANCE) {
-            return 'Belum memenuhi ambang kehadiran untuk ujian; belum ada catatan kehadiran pada pertemuan Terlaksana; ambang '.$minimum.'.';
+            return 'Belum memenuhi batas kehadiran untuk ujian; belum ada catatan kehadiran pada pertemuan Terlaksana; batas '.$minimum.'.';
         }
 
-        return 'Belum memenuhi ambang kehadiran untuk ujian; kehadiran '.$this->formatPercentage($metric['persentase'] === null ? null : (float) $metric['persentase']).'% dari pertemuan Terlaksana; ambang '.$minimum.'.';
+        return 'Belum memenuhi batas kehadiran untuk ujian; kehadiran '.$this->formatPercentage($metric['persentase'] === null ? null : (float) $metric['persentase']).'% dari pertemuan Terlaksana; batas '.$minimum.'.';
     }
 
     /**
@@ -557,7 +557,7 @@ class AttendanceRecapService
         }
 
         $syaratUjian = (bool) $metric['memenuhi']
-            ? 'Kelayakan ujian: kehadiran '.$persentase.' memenuhi ambang '.$this->formatPercentage($this->minimumPercentage()).'%.'
+            ? 'Kelayakan ujian: kehadiran '.$persentase.' memenuhi batas '.$this->formatPercentage($this->minimumPercentage()).'%.'
             : 'Kelayakan ujian: '.$this->thresholdRequirementMessage($metric);
         $sumberKeputusan = $keputusanAdmin === null
             ? 'Catatan kelulusan lama'

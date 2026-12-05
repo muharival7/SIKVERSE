@@ -1,0 +1,205 @@
+.santri-toolbar {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.5rem 2rem;
+    padding: 1.45rem 1.6rem;
+    background: var(--sik-surface, #fff);
+    border: 1px solid var(--sik-border, #ece3e3);
+    border-radius: 16px;
+    box-shadow: 0 16px 34px -26px rgba(41, 35, 37, .45);
+    overflow: hidden;
+}
+
+.santri-toolbar::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: linear-gradient(180deg, var(--sik-maroon, #760d12), #c18b35);
+}
+
+.santri-toolbar-heading {
+    min-width: 0;
+    max-width: 38rem;
+    padding-left: .35rem;
+}
+
+.santri-toolbar-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    color: var(--sik-maroon, #760d12);
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+
+.santri-toolbar-eyebrow::before {
+    content: "";
+    width: 18px;
+    height: 2px;
+    border-radius: 2px;
+    background: #c18b35;
+}
+
+.santri-toolbar-title {
+    margin: .4rem 0 .25rem;
+    color: var(--sik-ink, #292325);
+    font-size: clamp(1.45rem, 2.4vw, 1.85rem);
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.santri-toolbar-description {
+    margin: 0;
+    color: var(--sik-muted, #817b7c);
+    font-size: .92rem;
+    line-height: 1.45;
+}
+
+.santri-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .65rem;
+}
+
+.santri-toolbar-support {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.santri-toolbar-primary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .55rem;
+    padding-left: .75rem;
+    border-left: 1px solid var(--sik-border, #ece3e3);
+}
+
+.santri-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    min-height: 2.55rem;
+    padding: .55rem .95rem;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-size: .85rem;
+    font-weight: 650;
+    line-height: 1.1;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.santri-btn .sik-icon {
+    width: 1.05rem;
+    height: 1.05rem;
+    flex: 0 0 auto;
+}
+
+.santri-btn:focus-visible {
+    outline: 2px solid #c18b35;
+    outline-offset: 2px;
+}
+
+.santri-btn--support {
+    background: #f6f3f2;
+    border-color: #e6dcdb;
+    color: #564a4c;
+}
+
+.santri-btn--support:hover {
+    background: #f0e9e8;
+    border-color: #d9c9c8;
+    color: var(--sik-maroon, #760d12);
+}
+
+.santri-btn--import {
+    background: #fff;
+    border-color: #b65e63;
+    color: var(--sik-maroon, #760d12);
+}
+
+.santri-btn--import:hover {
+    background: #fbf1f1;
+    border-color: var(--sik-maroon, #760d12);
+    color: var(--sik-maroon-dark, #5c080d);
+}
+
+.santri-btn--primary {
+    background: linear-gradient(180deg, var(--sik-maroon, #760d12), var(--sik-maroon-dark, #5c080d));
+    border-color: var(--sik-maroon-dark, #5c080d);
+    color: #fff;
+    box-shadow: 0 10px 20px -14px rgba(118, 13, 18, .85);
+}
+
+.santri-btn--primary:hover {
+    background: var(--sik-maroon-dark, #5c080d);
+    border-color: var(--sik-maroon-dark, #5c080d);
+    color: #fff;
+    transform: translateY(-1px);
+}
+
+@media (max-width: 1199.98px) {
+    .santri-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .santri-toolbar-heading {
+        max-width: none;
+    }
+
+    .santri-toolbar-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .santri-toolbar {
+        padding: 1.25rem 1.15rem;
+    }
+
+    .santri-toolbar-support {
+        width: 100%;
+    }
+
+    .santri-toolbar-support .santri-btn {
+        flex: 1 1 calc(50% - .25rem);
+    }
+
+    .santri-toolbar-primary {
+        width: 100%;
+        padding-left: 0;
+        padding-top: .65rem;
+        border-left: 0;
+        border-top: 1px solid var(--sik-border, #ece3e3);
+    }
+
+    .santri-toolbar-primary .santri-btn {
+        flex: 1 1 0;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .santri-toolbar-support .santri-btn,
+    .santri-toolbar-primary .santri-btn {
+        flex: 1 1 100%;
+    }
+
+    .santri-btn {
+        white-space: normal;
+        text-align: center;
+    }
+}

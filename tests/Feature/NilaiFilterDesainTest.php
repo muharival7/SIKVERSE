@@ -97,6 +97,7 @@ function createNilaiRevisionFixture(): array
         'santri_id' => $santriA->id,
         'mata_pelajaran_id' => $mapel->id,
         'infrastruktur_sik_id' => $instruktur->id,
+        'jenis_nilai' => 'Ujian',
         'semester' => '1',
         'tahun_ajaran' => '2026',
         'nilai' => 80,
@@ -105,7 +106,7 @@ function createNilaiRevisionFixture(): array
 
     $kegiatan = Kegiatan::query()->create([
         'periode_sik_id' => $period->id,
-        'kelompok_id' => $groupA->id,
+        'kelompok_id' => $groupB->id,
         'nama_kegiatan' => 'Kegiatan Nilai '.$suffix,
         'jenis_kegiatan' => 'Kelas',
         'status' => 'Aktif',
@@ -115,12 +116,12 @@ function createNilaiRevisionFixture(): array
         'kegiatan_id' => $kegiatan->id,
         'pertemuan_ke' => 1,
         'tanggal' => '2026-11-20',
-        'status' => 'Terjadwal',
-        'kelompok_host_id' => $groupA->id,
+        'status' => 'Terlaksana',
+        'kelompok_host_id' => $groupB->id,
     ]);
 
     $absensi = AbsensiSik::query()->create([
-        'anggota_periode_sik_id' => $anggotaA->id,
+        'anggota_periode_sik_id' => $anggotaB->id,
         'pertemuan_id' => $pertemuan->id,
         'metode_absensi' => 'Manual',
         'status' => 'Hadir',
@@ -159,7 +160,7 @@ function nilaiRevisionPayload(array $fixture, array $overrides = []): array
 {
     return array_merge([
         'santri_id' => $fixture['santriB']->id,
-        'nama_mapel' => 'Mapel Baru '.$fixture['suffix'],
+        'jenis_nilai' => 'Ujian',
         'semester' => '3',
         'tahun_ajaran' => '2026',
         'nilai' => 91,
@@ -245,17 +246,18 @@ test('penyimpanan nilai pada kelompok tanggung jawab tetap berfungsi', function 
 
     $this->get(route('nilai.index', ['kelompok_id' => [$fixture['groupB']->id]]))
         ->assertOk()
-        ->assertSee('91')
-        ->assertSee('Mapel Baru '.$fixture['suffix']);
+        ->assertSee('91,00')
+        ->assertSee('Nilai Ujian')
+        ->assertDontSee('Mapel Baru '.$fixture['suffix']);
 });
 
-test('deskripsi yang diminta dihapus dan judul halaman tetap ada', function () {
+test('judul halaman nilai menjelaskan kelayakan ujian dan tidak memuat deskripsi input manual', function () {
     $fixture = createNilaiRevisionFixture();
 
     $this->actingAs($fixture['user'])
         ->get(route('nilai.index'))
         ->assertOk()
-        ->assertSee('Input dan Pengelolaan Nilai')
+        ->assertSee('Kelayakan Ujian Santri')
         ->assertDontSee('Nilai hanya dapat dikelola untuk santri di kelompok aktif yang menjadi tanggung jawab Anda.')
         ->assertDontSee('Ketik nama mata pelajaran. Sistem memakai data master yang sudah ada atau menambahkan mata pelajaran baru bila belum tersedia.');
 });
@@ -310,7 +312,8 @@ test('admin tetap dapat membaca nilai tetapi tidak dapat menulisnya', function (
         ->get(route('nilai.index'))
         ->assertOk()
         ->assertSee($fixture['santriA']->nama)
-        ->assertSee($fixture['mapel']->nama_mapel);
+        ->assertSee('80,00')
+        ->assertDontSee($fixture['mapel']->nama_mapel);
 
     $this->post(route('nilai.store'), nilaiRevisionPayload($fixture))
         ->assertForbidden();
@@ -319,7 +322,7 @@ test('admin tetap dapat membaca nilai tetapi tidak dapat menulisnya', function (
         ->assertForbidden();
 });
 
-test('tampilan nilai memakai aset dan tata letak responsif', function () {
+test('tampilan nilai menampilkan kelayakan ujian, formulir nilai ujian, dan tetap responsif', function () {
     $fixture = createNilaiRevisionFixture();
 
     $this->actingAs($fixture['user'])
@@ -328,15 +331,16 @@ test('tampilan nilai memakai aset dan tata letak responsif', function () {
         ->assertSee('Css/nilai.css', false)
         ->assertSee('nilai-filter', false)
         ->assertSee('nilai-student-meta', false)
-        ->assertSee('nilai-form-grid', false)
-        ->assertSee('nilai-add-details', false)
-        ->assertSee('Materi')
-        ->assertSee('Semester')
-        ->assertSee('Tahun ajaran')
-        ->assertSee('Nilai (0–100)')
-        ->assertSee('Keterangan')
-        ->assertSee('Simpan')
-        ->assertSee('Tambah nilai');
+        ->assertSee('nilai-metric-tile', false)
+        ->assertSee('Kelayakan Ujian Santri')
+        ->assertSee('Rincian kehadiran')
+        ->assertSee('Pertemuan Terlaksana')
+        ->assertSee('Batas kehadiran')
+        ->assertSee('Nilai Ujian')
+        ->assertSee('Tambah Nilai Ujian')
+        ->assertSee('Simpan Nilai Ujian')
+        ->assertSee('nilai-entry-form', false)
+        ->assertSee(route('nilai.store'), false);
 
     $css = File::get(public_path('Css/nilai.css'));
 
@@ -344,5 +348,7 @@ test('tampilan nilai memakai aset dan tata letak responsif', function () {
         ->toContain('@media (max-width: 1180px)')
         ->toContain('@media (max-width: 760px)')
         ->toContain('grid-template-columns: 1fr;')
-        ->toContain('min-width: 0');
+        ->toContain('min-width: 0')
+        ->toContain('.nilai-metric-tile')
+        ->toContain('.nilai-entry-form');
 });

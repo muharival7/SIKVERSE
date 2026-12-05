@@ -334,7 +334,7 @@ test('status evaluasi konsisten di dashboard santri, dashboard admin, dan lapora
     $this->actingAs($santriUser)
         ->get(route('dashboard.santri'))
         ->assertOk()
-        ->assertSee('Belum memenuhi ambang kehadiran')
+        ->assertSee('Belum memenuhi batas kehadiran')
         ->assertSee('81,25%')
         ->assertSee('Catatan tersimpan: Lulus')
         ->assertSee('Berkas lama tetap tersedia');
@@ -352,7 +352,7 @@ test('status evaluasi konsisten di dashboard santri, dashboard admin, dan lapora
     $this->actingAs($kaLab)
         ->get(route('laporan-sik.tahun', now()->year))
         ->assertOk()
-        ->assertSee('Belum memenuhi ambang kehadiran')
+        ->assertSee('Belum memenuhi batas kehadiran')
         ->assertSee('81,25%');
 
     $this->assertDatabaseHas('kelulusan_sik', [

@@ -4,7 +4,7 @@
 <div class="container py-4">
     <div class="mb-4">
         <h1 class="h3 fw-bold">Nilai, Transkrip, dan Kelulusan</h1>
-        <p class="text-muted mb-0">Informasi kegiatan SIK untuk {{ $santri->nama }} ({{ $santri->nomor_induk }}).</p>
+        <p class="text-muted mb-0">Informasi nilai ujian, transkrip, dan kelulusan untuk {{ $santri->nama }} ({{ $santri->nomor_induk }}).</p>
     </div>
 
     <section class="card border-0 shadow-sm mb-4">
@@ -31,14 +31,13 @@
                 <div class="table-responsive">
                     <table class="table table-hover table-bordered align-middle mb-0">
                         <thead class="table-light">
-                            <tr><th>Semester</th><th>Materi</th><th>Nilai</th><th>Keterangan</th><th>Instruktur</th></tr>
+                            <tr><th>Semester</th><th>Nilai Ujian</th><th>Keterangan</th><th>Instruktur</th></tr>
                         </thead>
                         <tbody>
                             @foreach ($nilaiTahun as $catatan)
                                 <tr>
                                     <td>{{ $catatan->semester }}</td>
-                                    <td>{{ $catatan->mataPelajaran?->nama_mapel ?? 'Materi tidak tersedia' }}</td>
-                                    <td>{{ number_format((float) $catatan->nilai, 2) }}</td>
+                                    <td>{{ number_format((float) $catatan->nilai, 2, ',', '.') }}</td>
                                     <td>{{ $catatan->keterangan ?: '-' }}</td>
                                     <td>{{ $catatan->infrastrukturSik?->nama ?? '-' }}</td>
                                 </tr>

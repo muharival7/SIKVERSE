@@ -72,7 +72,7 @@
                                 {{ $item->jumlah_alpha }} Alpha
                             </div>
                             <div class="text-muted">
-                                {{ $item->persentase_display }} · ambang {{ number_format($minimumPercentage, 1, ',', '.') }}%
+                                {{ $item->persentase_display }} · batas {{ number_format($minimumPercentage, 1, ',', '.') }}%
                             </div>
                         </div>
                     </div>

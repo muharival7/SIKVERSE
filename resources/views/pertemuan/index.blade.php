@@ -10,12 +10,14 @@
     @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
     <div class="card shadow-sm"><div class="table-responsive">
         <table class="table table-bordered table-hover align-middle mb-0">
-            <thead><tr><th>No</th><th>Kegiatan</th><th>Periode</th><th>Pertemuan</th><th>Tanggal</th><th>Waktu</th><th>Status</th><th>Aksi</th></tr></thead>
+            <thead><tr><th>No</th><th>Kegiatan</th><th>Ruang Belajar</th><th>Periode</th><th>Pertemuan</th><th>Tanggal</th><th>Waktu</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody>
                 @forelse ($pertemuan as $item)
                     <tr>
                         <td>{{ $pertemuan->firstItem() + $loop->index }}</td>
                         <td>{{ $item->kegiatan?->nama_kegiatan ?? '—' }}</td>
+                        @php($ruangBelajar = $item->ruang_belajar ?? $item->kegiatan?->jenis_kegiatan)
+                        <td>{{ filled($ruangBelajar) ? \App\Enums\RuangBelajar::labelFor((string) $ruangBelajar) : '—' }}</td>
                         <td>{{ $item->kegiatan?->periode?->nama_periode ?? '—' }}</td>
                         <td>{{ $item->pertemuan_ke }}</td>
                         <td>{{ $item->tanggal?->format('d-m-Y') }}</td>
@@ -24,7 +26,7 @@
                         <td><div class="d-flex gap-2"><a class="btn btn-sm btn-warning" href="{{ route('pertemuan.edit', $item) }}">Edit</a><form action="{{ route('pertemuan.destroy', $item) }}" method="POST" onsubmit="return confirm('Hapus pertemuan ini?')">@csrf @method('DELETE')<button class="btn btn-sm btn-danger" type="submit">Hapus</button></form></div></td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="text-center text-muted py-5">Belum ada pertemuan.</td></tr>
+                    <tr><td colspan="9" class="text-center text-muted py-5">Belum ada pertemuan.</td></tr>
                 @endforelse
             </tbody>
         </table>

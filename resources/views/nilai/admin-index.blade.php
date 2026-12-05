@@ -3,8 +3,8 @@
 @section('content')
 <div class="container py-4">
     <div class="mb-4">
-        <h1 class="h3 fw-bold">Nilai Santri</h1>
-        <p class="text-muted mb-0">Pantau nilai yang dicatat instruktur pada kelompok aktif SIK.</p>
+        <h1 class="h3 fw-bold">Nilai Ujian Santri</h1>
+        <p class="text-muted mb-0">Pantau nilai ujian yang dicatat instruktur. Data ini bersumber dari catatan nilai yang sama dengan halaman instruktur.</p>
     </div>
 
     @if (session('success'))
@@ -12,25 +12,19 @@
     @endif
 
     <div class="row g-3 mb-4">
-        <div class="col-6 col-xl-3">
+        <div class="col-12 col-md-4">
             <div class="card border-0 shadow-sm h-100"><div class="card-body">
                 <div class="small text-muted">Total Catatan Nilai</div>
                 <div class="fs-3 fw-bold">{{ number_format($summary['total_nilai']) }}</div>
             </div></div>
         </div>
-        <div class="col-6 col-xl-3">
+        <div class="col-12 col-md-4">
             <div class="card border-0 shadow-sm h-100"><div class="card-body">
                 <div class="small text-muted">Santri Dinilai</div>
                 <div class="fs-3 fw-bold">{{ number_format($summary['total_santri']) }}</div>
             </div></div>
         </div>
-        <div class="col-6 col-xl-3">
-            <div class="card border-0 shadow-sm h-100"><div class="card-body">
-                <div class="small text-muted">Materi</div>
-                <div class="fs-3 fw-bold">{{ number_format($summary['total_mata_pelajaran']) }}</div>
-            </div></div>
-        </div>
-        <div class="col-6 col-xl-3">
+        <div class="col-12 col-md-4">
             <div class="card border-0 shadow-sm h-100"><div class="card-body">
                 <div class="small text-muted">Rata-rata Nilai</div>
                 <div class="fs-3 fw-bold">{{ $summary['rata_rata'] !== null ? number_format($summary['rata_rata'], 2, ',', '.') : '—' }}</div>
@@ -87,13 +81,12 @@
             <table class="table table-hover table-bordered align-middle mb-0">
                 <thead class="table-dark">
                     <tr>
-                        <th>No</th>
+                        <th>No.</th>
                         <th>Nama Santri</th>
                         <th>NIM</th>
-                        <th>Materi</th>
                         <th>Semester</th>
                         <th>Tahun Ajaran</th>
-                        <th>Nilai</th>
+                        <th>Nilai Ujian</th>
                         <th>Instruktur</th>
                     </tr>
                 </thead>
@@ -103,15 +96,14 @@
                             <td>{{ $nilai->firstItem() + $loop->index }}</td>
                             <td class="fw-semibold">{{ $item->santri?->nama ?? '-' }}</td>
                             <td>{{ $item->santri?->nomor_induk ?? '-' }}</td>
-                            <td>{{ $item->mataPelajaran?->nama_mapel ?? '-' }}</td>
                             <td>{{ $item->semester }}</td>
                             <td>{{ $item->tahun_ajaran }}</td>
-                            <td>{{ $item->nilai }}</td>
+                            <td>{{ number_format((float) $item->nilai, 2, ',', '.') }}</td>
                             <td>{{ $item->infrastrukturSik?->nama ?? '-' }}</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-center py-5 text-muted">Belum ada nilai yang sesuai dengan filter.</td>
+                            <td colspan="7" class="text-center py-5 text-muted">Belum ada nilai ujian yang sesuai dengan filter.</td>
                         </tr>
                     @endforelse
                 </tbody>

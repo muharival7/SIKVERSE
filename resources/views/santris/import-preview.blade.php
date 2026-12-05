@@ -22,7 +22,7 @@
         <div>
             <span class="text-uppercase fw-bold small" style="color:#760d12;letter-spacing:.14em">Pemeriksaan data</span>
             <h1 class="h2 fw-bold mt-1 mb-1">Pratinjau Import Santri</h1>
-            <p class="text-muted mb-0">Periksa setiap baris, pilih kelompok yang tersedia, lalu tekan Periksa ulang. Data hanya disimpan setelah tombol Import ditekan.</p>
+            <p class="text-muted mb-0">Periksa setiap baris, pilih kelompok yang tersedia, lalu tekan Periksa ulang. Data baru akan diproses di antrean setelah tombol Import ditekan.</p>
         </div>
         <a class="btn btn-outline-secondary" href="{{ route('santris.index') }}">Batalkan</a>
     </div>
@@ -138,7 +138,7 @@
             <span class="small text-muted">Perubahan kelompok dikirim bersama tombol yang dipilih.</span>
             <div class="d-flex flex-wrap gap-2">
                 <button type="submit" class="btn btn-outline-danger">Periksa ulang</button>
-                <button type="submit" class="btn btn-danger" formaction="{{ route('santris.import.commit') }}" onclick="return confirm('Simpan {{ $preview['valid'] }} baris valid dan buatkan akun santri?')" @disabled($preview['valid'] === 0)>Import {{ number_format($preview['valid']) }} Santri Valid</button>
+                <button type="submit" class="btn btn-danger" formaction="{{ route('santris.import.commit') }}" onclick="return confirm('Antrekan import {{ $preview['valid'] }} baris valid dan buatkan akun santri?')" @disabled($preview['valid'] === 0)>Import {{ number_format($preview['valid']) }} Santri Valid</button>
             </div>
         </div>
     </form>

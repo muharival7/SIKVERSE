@@ -112,9 +112,7 @@ function separationExamPayload(array $fixture, array $overrides = []): array
 {
     return array_merge([
         'santri_id' => $fixture['santri']->id,
-        'kegiatan_id' => $fixture['kegiatan']->id,
         'jenis_nilai' => 'Ujian',
-        'nama_mapel' => 'Ujian SIK Pemisahan',
         'semester' => '1',
         'tahun_ajaran' => '2026/2027',
         'nilai' => 90,
@@ -147,7 +145,6 @@ test('kehadiran 85 persen dari pertemuan terlaksana mengizinkan nilai ujian ters
 
     $this->assertDatabaseHas('nilai', [
         'santri_id' => $fixture['santri']->id,
-        'kegiatan_id' => $fixture['kegiatan']->id,
         'jenis_nilai' => 'Ujian',
         'nilai' => 90,
     ]);
@@ -162,7 +159,6 @@ test('kehadiran di bawah 85 persen menolak nilai ujian pada database', function 
 
     $this->assertDatabaseMissing('nilai', [
         'santri_id' => $fixture['santri']->id,
-        'kegiatan_id' => $fixture['kegiatan']->id,
         'jenis_nilai' => 'Ujian',
     ]);
 });
@@ -405,21 +401,23 @@ test('perubahan kehadiran tidak mengoreksi data kelulusan dan sertifikat histori
         ->toBe(AttendanceRecapService::GRADUATION_PASSED);
 });
 
-test('nilai harian tidak menentukan kelulusan dan nilai ujian tetap unik per kegiatan', function () {
+test('nilai harian ditolak dan nilai ujian tetap unik per semester dan tahun', function () {
     $fixture = createAttendanceSeparationFixture(array_merge(array_fill(0, 17, 'Hadir'), ['Alpha']));
 
     $this->actingAs($fixture['instructorUser'])
         ->post(route('nilai.store'), separationExamPayload($fixture, [
             'jenis_nilai' => 'Harian',
-            'nama_mapel' => 'Latihan Harian',
             'nilai' => 10,
         ]))
-        ->assertRedirect(route('nilai.index'))
-        ->assertSessionHasNoErrors();
+        ->assertSessionHasErrors('jenis_nilai');
+
+    $this->assertDatabaseMissing('nilai', [
+        'santri_id' => $fixture['santri']->id,
+        'jenis_nilai' => 'Harian',
+    ]);
 
     $this->actingAs($fixture['instructorUser'])
         ->post(route('nilai.store'), separationExamPayload($fixture, [
-            'nama_mapel' => 'Ujian SIK Pertama',
             'nilai' => 20,
         ]))
         ->assertRedirect(route('nilai.index'))
@@ -427,19 +425,12 @@ test('nilai harian tidak menentukan kelulusan dan nilai ujian tetap unik per keg
 
     $this->actingAs($fixture['instructorUser'])
         ->post(route('nilai.store'), separationExamPayload($fixture, [
-            'nama_mapel' => 'Ujian SIK Kedua',
             'nilai' => 30,
         ]))
         ->assertSessionHasErrors('jenis_nilai');
 
-    $this->assertDatabaseHas('nilai', [
-        'santri_id' => $fixture['santri']->id,
-        'jenis_nilai' => 'Harian',
-        'nilai' => 10,
-    ]);
     expect(Nilai::query()
         ->where('santri_id', $fixture['santri']->id)
-        ->where('kegiatan_id', $fixture['kegiatan']->id)
         ->where('jenis_nilai', 'Ujian')
         ->count())->toBe(1);
 

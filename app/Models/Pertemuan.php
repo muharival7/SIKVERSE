@@ -12,6 +12,7 @@ class Pertemuan extends Model
 
     protected $fillable = [
         'kegiatan_id',
+        'ruang_belajar',
         'pertemuan_ke',
         'tanggal',
         'instruktur_pengganti_id',

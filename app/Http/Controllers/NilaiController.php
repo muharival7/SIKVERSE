@@ -23,6 +23,8 @@ use Illuminate\View\View;
 
 class NilaiController extends Controller
 {
+    private const EXAM_SUBJECT_NAME = 'Nilai Ujian';
+
     public function __construct(
         private readonly InstructorKelompokService $instructorKelompokService,
         private readonly ExamEligibilityService $examEligibilityService
@@ -42,12 +44,14 @@ class NilaiController extends Controller
             $gradeableGroupIds
         );
         $search = trim((string) $request->query('q', ''));
+        $minimumPercentage = (float) config('sik.attendance.minimum_percentage', 85);
 
         $santris = Santri::query()
             ->with([
                 'nilai' => fn ($query) => $query
                     ->where('infrastruktur_sik_id', $instruktur->id)
-                    ->with(['mataPelajaran', 'kegiatan']),
+                    ->where('jenis_nilai', 'Ujian')
+                    ->with(['mataPelajaran']),
                 'anggotaPeriode' => fn ($query) => $query
                     ->where('status', 'Aktif')
                     ->whereIn('kelompok_id', $gradeableGroupIds)
@@ -69,25 +73,6 @@ class NilaiController extends Controller
                 });
             })
             ->orderBy('nama')
-            ->get();
-
-        $mataPelajaranIds = MataPelajaran::query()
-            ->where('status', true)
-            ->pluck('id')
-            ->merge(
-                Nilai::query()
-                    ->whereIn('santri_id', $santris->modelKeys())
-                    ->pluck('mata_pelajaran_id')
-                    ->filter()
-            )
-            ->unique()
-            ->values();
-
-        $mataPelajaran = MataPelajaran::query()
-            ->whereIn('id', $mataPelajaranIds)
-            ->orderByDesc('status')
-            ->orderBy('semester')
-            ->orderBy('nama_mapel')
             ->get();
 
         $kelompoks = Kelompok::query()
@@ -132,10 +117,10 @@ class NilaiController extends Controller
 
         return view('nilai.index', compact(
             'santris',
-            'mataPelajaran',
             'kelompoks',
             'selectedGroupIds',
-            'search'
+            'search',
+            'minimumPercentage'
         ));
     }
 
@@ -154,33 +139,19 @@ class NilaiController extends Controller
         $this->ensureExamEligible($anggota, $normalized['jenis_nilai']);
 
         DB::transaction(function () use ($normalized, $instruktur, $anggota): void {
-            $mataPelajaran = $this->resolveMataPelajaran(
-                $normalized['nama_mapel'],
-                $normalized['semester']
-            );
+            $mataPelajaran = $this->resolveExamMataPelajaran();
 
-            if ($normalized['jenis_nilai'] === 'Ujian') {
-                $this->ensureExamGradeIsUnique(
-                    (int) $anggota->santri_id,
-                    (int) $mataPelajaran->id,
-                    $normalized['semester'],
-                    $normalized['tahun_ajaran'],
-                );
-            } else {
-                $this->ensureNilaiIsUnique(
-                    (int) $anggota->santri_id,
-                    (int) $mataPelajaran->id,
-                    $normalized['semester'],
-                    $normalized['tahun_ajaran'],
-                );
-            }
+            $this->ensureExamGradeIsUnique(
+                (int) $anggota->santri_id,
+                (int) $mataPelajaran->id,
+                $normalized['semester'],
+                $normalized['tahun_ajaran'],
+            );
 
             try {
                 Nilai::create([
                     'santri_id' => $anggota->santri_id,
                     'mata_pelajaran_id' => $mataPelajaran->id,
-                    'kegiatan_id' => null,
-                    'nama_kegiatan' => $normalized['nama_kegiatan'],
                     'jenis_nilai' => $normalized['jenis_nilai'],
                     'infrastruktur_sik_id' => $instruktur->id,
                     'semester' => $normalized['semester'],
@@ -194,13 +165,14 @@ class NilaiController extends Controller
         });
 
         return redirect()->route('nilai.index')
-            ->with('success', 'Nilai santri berhasil disimpan.');
+            ->with('success', 'Nilai ujian santri berhasil disimpan.');
     }
 
     public function update(Request $request, Nilai $nilai): RedirectResponse
     {
         $instruktur = $this->currentInstructor($request);
         abort_unless((int) $nilai->infrastruktur_sik_id === (int) $instruktur->id, 403);
+        abort_unless($nilai->jenis_nilai === 'Ujian', 403, 'Hanya nilai ujian yang dapat diubah pada halaman ini.');
 
         $validated = $request->validate($this->validationRules());
         $normalized = $this->normalizeNilaiInput($validated);
@@ -214,42 +186,27 @@ class NilaiController extends Controller
         $this->ensureExamEligible($anggota, $normalized['jenis_nilai']);
 
         DB::transaction(function () use ($nilai, $normalized, $anggota): void {
-            $mataPelajaran = $this->resolveMataPelajaran(
-                $normalized['nama_mapel'],
-                $normalized['semester']
-            );
+            $mataPelajaran = $this->resolveExamMataPelajaran();
 
-            if ($normalized['jenis_nilai'] === 'Ujian') {
-                $this->ensureExamGradeIsUnique(
-                    (int) $anggota->santri_id,
-                    (int) $mataPelajaran->id,
-                    $normalized['semester'],
-                    $normalized['tahun_ajaran'],
-                    (int) $nilai->id,
-                );
-            } else {
-                $this->ensureNilaiIsUnique(
-                    (int) $anggota->santri_id,
-                    (int) $mataPelajaran->id,
-                    $normalized['semester'],
-                    $normalized['tahun_ajaran'],
-                    (int) $nilai->id,
-                );
-            }
+            $this->ensureExamGradeIsUnique(
+                (int) $anggota->santri_id,
+                (int) $mataPelajaran->id,
+                $normalized['semester'],
+                $normalized['tahun_ajaran'],
+                (int) $nilai->id,
+            );
 
             try {
                 $nilai->update([
                     'santri_id' => $anggota->santri_id,
                     'mata_pelajaran_id' => $mataPelajaran->id,
-                    // Pertahankan relasi kegiatan historis. Nilai baru tetap kegiatan_id=null;
-                    // update tidak boleh menghapus relasi lama hanya karena form memakai nama_kegiatan teks.
-                    'kegiatan_id' => $nilai->kegiatan_id,
-                    'nama_kegiatan' => $normalized['nama_kegiatan'],
                     'jenis_nilai' => $normalized['jenis_nilai'],
                     'semester' => $normalized['semester'],
                     'tahun_ajaran' => $normalized['tahun_ajaran'],
                     'nilai' => $normalized['nilai'],
-                    'keterangan' => $normalized['keterangan'],
+                    'keterangan' => $normalized['keterangan_present']
+                        ? $normalized['keterangan']
+                        : $nilai->keterangan,
                 ]);
             } catch (QueryException $exception) {
                 $this->throwUniqueViolation($exception);
@@ -257,7 +214,7 @@ class NilaiController extends Controller
         });
 
         return redirect()->route('nilai.index')
-            ->with('success', 'Nilai santri berhasil diperbarui.');
+            ->with('success', 'Nilai ujian santri berhasil diperbarui.');
     }
 
     public function transcript(Request $request): View
@@ -268,7 +225,8 @@ class NilaiController extends Controller
             ->firstOrFail();
 
         $nilai = $santri->nilai()
-            ->with(['mataPelajaran', 'infrastrukturSik'])
+            ->where('jenis_nilai', 'Ujian')
+            ->with(['infrastrukturSik'])
             ->orderBy('tahun_ajaran')
             ->orderBy('semester')
             ->get();
@@ -286,7 +244,9 @@ class NilaiController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $nilaiQuery = Nilai::query()->with(['santri', 'mataPelajaran', 'infrastrukturSik']);
+        $nilaiQuery = Nilai::query()
+            ->where('jenis_nilai', 'Ujian')
+            ->with(['santri', 'infrastrukturSik']);
 
         if (filled($filters['periode_sik_id'] ?? null) || filled($filters['kelompok_id'] ?? null)) {
             $nilaiQuery->whereHas('santri.anggotaPeriode', function ($query) use ($filters): void {
@@ -326,12 +286,11 @@ class NilaiController extends Controller
         $summary = [
             'total_nilai' => (clone $nilaiQuery)->count(),
             'total_santri' => (clone $nilaiQuery)->distinct()->count('santri_id'),
-            'total_mata_pelajaran' => (clone $nilaiQuery)->distinct()->count('mata_pelajaran_id'),
             'rata_rata' => $rataRata !== null ? round((float) $rataRata, 2) : null,
         ];
 
         return view('nilai.admin-index', [
-            'nilai' => $nilaiQuery->orderBy('tahun_ajaran')->orderBy('semester')->orderBy('id')->paginate(15)->withQueryString(),
+            'nilai' => $nilaiQuery->orderByDesc('tahun_ajaran')->orderByDesc('semester')->orderByDesc('id')->paginate(15)->withQueryString(),
             'periods' => $periods,
             'groups' => $groupsQuery->get(),
             'filters' => $filters,
@@ -441,7 +400,7 @@ class NilaiController extends Controller
 
         if ($exists) {
             throw ValidationException::withMessages([
-                'jenis_nilai' => 'Nilai ujian untuk santri, materi, semester, dan tahun ajaran ini sudah tersedia. Ubah nilai yang sudah tercatat.',
+                'jenis_nilai' => 'Nilai ujian untuk santri, semester, dan tahun ajaran ini sudah tersedia. Ubah nilai yang sudah tercatat.',
             ]);
         }
     }
@@ -455,12 +414,13 @@ class NilaiController extends Controller
         $isUnique = $sqlState === '23000' && (int) $driverCode === 1062;
         $isExamViolation = $isUnique && (
             str_contains($message, 'nilai_ujian_santri_mapel_semester_tahun_unique')
+            || str_contains($message, 'nilai_santri_id_mata_pelajaran_id_semester_tahun_ajaran_unique')
             || str_contains($message, 'ujian_santri_id')
         );
 
         if ($isExamViolation) {
             throw ValidationException::withMessages([
-                'jenis_nilai' => 'Nilai ujian untuk santri, materi, semester, dan tahun ajaran ini sudah tersedia. Ubah nilai yang sudah tercatat.',
+                'jenis_nilai' => 'Nilai ujian untuk santri, semester, dan tahun ajaran ini sudah tersedia. Ubah nilai yang sudah tercatat.',
             ]);
         }
 
@@ -471,7 +431,7 @@ class NilaiController extends Controller
 
         if ($isDailyViolation) {
             throw ValidationException::withMessages([
-                'nama_mapel' => 'Nilai untuk materi, semester, dan tahun ajaran ini sudah ada. Ubah nilai yang sudah tercatat.',
+                'jenis_nilai' => 'Nilai untuk semester dan tahun ajaran ini sudah ada. Ubah nilai yang sudah tercatat.',
             ]);
         }
 
@@ -483,21 +443,19 @@ class NilaiController extends Controller
      * @return array{
      *     santri_id: int,
      *     anggota_periode_sik_id: int|null,
-     *     nama_kegiatan: string,
      *     jenis_nilai: string,
-     *     nama_mapel: string,
      *     semester: string,
      *     tahun_ajaran: string,
      *     nilai: mixed,
-     *     keterangan: string|null
+     *     keterangan: string|null,
+     *     keterangan_present: bool
      * }
      */
     private function normalizeNilaiInput(array $validated): array
     {
-        $namaKegiatan = preg_replace('/\s+/', ' ', trim((string) ($validated['nama_kegiatan'] ?? ''))) ?? trim((string) ($validated['nama_kegiatan'] ?? ''));
         $semester = trim((string) ($validated['semester'] ?? ''));
         $tahunAjaran = trim((string) ($validated['tahun_ajaran'] ?? ''));
-        $namaMapel = trim((string) ($validated['nama_mapel'] ?? ''));
+
         $keterangan = $validated['keterangan'] ?? null;
         $keterangan = is_string($keterangan) ? trim($keterangan) : null;
 
@@ -506,13 +464,12 @@ class NilaiController extends Controller
             'anggota_periode_sik_id' => filled($validated['anggota_periode_sik_id'] ?? null)
                 ? (int) $validated['anggota_periode_sik_id']
                 : null,
-            'nama_kegiatan' => $namaKegiatan,
-            'jenis_nilai' => (string) ($validated['jenis_nilai'] ?? 'Harian'),
-            'nama_mapel' => $namaMapel,
+            'jenis_nilai' => 'Ujian',
             'semester' => $semester,
             'tahun_ajaran' => $tahunAjaran,
             'nilai' => $validated['nilai'],
             'keterangan' => $keterangan !== '' ? $keterangan : null,
+            'keterangan_present' => array_key_exists('keterangan', $validated),
         ];
     }
 
@@ -524,14 +481,23 @@ class NilaiController extends Controller
         return [
             'santri_id' => ['required', 'integer', 'exists:santris,id'],
             'anggota_periode_sik_id' => ['nullable', 'integer', 'exists:anggota_periode_sik,id'],
-            'nama_kegiatan' => ['required', 'string', 'max:150'],
-            'jenis_nilai' => ['sometimes', Rule::in(['Harian', 'Ujian'])],
-            'nama_mapel' => ['required', 'string', 'max:255'],
+            'jenis_nilai' => ['sometimes', Rule::in(['Ujian'])],
             'semester' => ['required', 'string', 'max:50'],
             'tahun_ajaran' => ['required', 'string', 'max:20'],
             'nilai' => ['required', 'numeric', 'min:0', 'max:100'],
             'keterangan' => ['nullable', 'string', 'max:1000'],
         ];
+    }
+
+    /**
+     * Nilai ujian tidak lagi diikat ke materi/kegiatan SIK. Skema lama masih
+     * mewajibkan mata_pelajaran_id, sehingga dipakai satu master mata
+     * pelajaran khusus ujian sebagai jangkar relasi tanpa menampilkan field
+     * Materi ke pengguna.
+     */
+    private function resolveExamMataPelajaran(): MataPelajaran
+    {
+        return $this->resolveMataPelajaran(self::EXAM_SUBJECT_NAME, '1');
     }
 
     /**
@@ -574,27 +540,5 @@ class NilaiController extends Controller
         } while (MataPelajaran::query()->where('kode_mapel', $kode)->exists());
 
         return $kode;
-    }
-
-    private function ensureNilaiIsUnique(
-        int $santriId,
-        int $mataPelajaranId,
-        string $semester,
-        string $tahunAjaran,
-        ?int $ignoreNilaiId = null
-    ): void {
-        $exists = Nilai::query()
-            ->where('santri_id', $santriId)
-            ->where('mata_pelajaran_id', $mataPelajaranId)
-            ->whereRaw('TRIM(semester) = ?', [$semester])
-            ->whereRaw('TRIM(tahun_ajaran) = ?', [$tahunAjaran])
-            ->when($ignoreNilaiId !== null, fn ($query) => $query->whereKeyNot($ignoreNilaiId))
-            ->exists();
-
-        if ($exists) {
-            throw ValidationException::withMessages([
-                'nama_mapel' => 'Nilai untuk materi, semester, dan tahun ajaran ini sudah ada. Ubah nilai yang sudah tercatat.',
-            ]);
-        }
     }
 }

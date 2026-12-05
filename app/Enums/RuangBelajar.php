@@ -6,7 +6,8 @@ namespace App\Enums;
  * Daftar ruang belajar resmi SIK beserta nama lokalnya.
  *
  * Sumber: JADWAL SIK GANJIL 2026 (Fakultas Sains dan Teknologi).
- * Nilai enum disimpan apa adanya pada kolom kegiatan.jenis_kegiatan.
+ * Data baru disimpan pada kolom pertemuan.ruang_belajar; kolom
+ * kegiatan.jenis_kegiatan dipertahankan sebagai data historis.
  */
 enum RuangBelajar: string
 {

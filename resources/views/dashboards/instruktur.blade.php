@@ -114,7 +114,7 @@
 
         <div class="row g-3 mt-1">
             @php $cards = [
-                ['Nilai Santri','Input dan perbarui nilai santri di kelompok yang Anda ampu.','nilai.index','book','primary'],
+                ['Nilai Ujian Santri','Catat nilai ujian dan pantau kelayakan santri berdasarkan kehadiran di kelompok yang Anda ampu.','nilai.index','book','primary'],
                 ['Kelompok Saya','Lihat daftar kelompok yang menjadi tanggung jawab instruktur.','instruktur.kelompok.index','home','info'],
                 ['Data Anggota','Lihat santri yang tergabung dalam kelompok.','instruktur.anggota.index','students','success'],
                 ['Absensi Santri','Pantau fingerprint dan pencatatan kehadiran manual.','absensi-sik.index','attendance','danger'],

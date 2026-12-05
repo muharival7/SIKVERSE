@@ -17,7 +17,7 @@
                     @else
                         Rekap kelompok yang Anda ampu.
                     @endif
-                    Ambang kehadiran: {{ $minimumPercentageDisplay }} dari pertemuan Terlaksana.
+                    Batas kehadiran: {{ $minimumPercentageDisplay }} dari pertemuan Terlaksana.
                 </p>
             @endif
         </div>

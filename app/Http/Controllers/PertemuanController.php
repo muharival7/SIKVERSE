@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\RuangBelajar;
 use App\Models\InfrastrukturSik;
 use App\Models\Kegiatan;
 use App\Models\Kelompok;
@@ -195,6 +196,7 @@ class PertemuanController extends Controller
             'kegiatan' => $daftarKegiatan,
             'instruktur' => $instruktur,
             'kelompok' => $kelompok,
+            'ruangBelajar' => RuangBelajar::options(),
             'sharedActivityIds' => $sharedActivityIds,
         ];
     }
@@ -208,6 +210,12 @@ class PertemuanController extends Controller
     {
         $validated = $request->validate([
             'kegiatan_id' => ['required', 'exists:kegiatan,id'],
+            'ruang_belajar' => [
+                'nullable',
+                'string',
+                'max:50',
+                Rule::in($this->allowedRuangBelajarValues($pertemuan)),
+            ],
             'pertemuan_ke' => [
                 'required',
                 'integer',
@@ -289,5 +297,25 @@ class PertemuanController extends Controller
         // Validasi format/wajib tetap dijaga di aturan request.
 
         return $validated;
+    }
+
+    /**
+     * Nilai ruang belajar yang diterima. Nilai lama (mis. "Kelas") tetap
+     * diizinkan saat mengedit pertemuan agar data historis tidak terpaksa
+     * dikonversi, tetapi tidak dapat dipakai untuk pertemuan baru.
+     *
+     * @return list<string>
+     */
+    private function allowedRuangBelajarValues(?Pertemuan $pertemuan = null): array
+    {
+        $values = RuangBelajar::values();
+        $nilaiTersimpan = $pertemuan?->ruang_belajar
+            ?? $pertemuan?->kegiatan?->jenis_kegiatan;
+
+        if (is_string($nilaiTersimpan) && $nilaiTersimpan !== '' && ! in_array($nilaiTersimpan, $values, true)) {
+            $values[] = $nilaiTersimpan;
+        }
+
+        return $values;
     }
 }

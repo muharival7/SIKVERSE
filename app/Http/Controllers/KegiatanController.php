@@ -72,7 +72,7 @@ class KegiatanController extends Controller
 
         if ($kegiatan->pertemuan()->exists() || $kegiatan->rekapKehadiran()->exists()) {
             $identityChanged = (int) $validated['periode_sik_id'] !== (int) $kegiatan->periode_sik_id
-                || $validated['jenis_kegiatan'] !== $kegiatan->jenis_kegiatan;
+                || (array_key_exists('jenis_kegiatan', $validated) && $validated['jenis_kegiatan'] !== $kegiatan->jenis_kegiatan);
 
             $adaAbsensi = AbsensiSik::query()
                 ->join('pertemuan', 'pertemuan.id', '=', 'absensi_sik.pertemuan_id')
@@ -81,7 +81,7 @@ class KegiatanController extends Controller
 
             if ($identityChanged || ($adaAbsensi && (int) $kelompokSebelumnya !== (int) $kelompokBaru)) {
                 return back()->withInput()->withErrors([
-                    'periode_sik_id' => 'Periode dan ruang belajar tidak dapat diubah setelah ada pertemuan atau rekap. Kelompok tidak dapat diubah setelah absensi dicatat.',
+                    'periode_sik_id' => 'Periode tidak dapat diubah setelah ada pertemuan atau rekap. Kelompok tidak dapat diubah setelah absensi dicatat.',
                 ]);
             }
 
@@ -140,14 +140,12 @@ class KegiatanController extends Controller
     private function ensureNoDuplicateKegiatan(array $validated, ?Kegiatan $kegiatan = null): void
     {
         $namaNormal = $this->normalizeKegiatanName((string) ($validated['nama_kegiatan'] ?? ''));
-        $ruangBelajar = (string) ($validated['jenis_kegiatan'] ?? '');
         $periodeSikId = (int) ($validated['periode_sik_id'] ?? 0);
         $kelompokId = $validated['kelompok_id'] ?? null;
 
         $duplicate = Kegiatan::query()
             ->when($kegiatan !== null, fn ($query) => $query->whereKeyNot($kegiatan->getKey()))
             ->where('periode_sik_id', $periodeSikId)
-            ->where('jenis_kegiatan', $ruangBelajar)
             ->where(function ($query) use ($kelompokId): void {
                 if ($kelompokId === null) {
                     $query->whereNull('kelompok_id');
@@ -165,7 +163,7 @@ class KegiatanController extends Controller
         }
 
         throw ValidationException::withMessages([
-            'nama_kegiatan' => 'Kegiatan dengan periode, nama, ruang belajar, dan kelompok yang sama sudah ada. Gunakan nama atau kombinasi yang berbeda.',
+            'nama_kegiatan' => 'Kegiatan dengan periode, nama, dan kelompok yang sama sudah ada. Gunakan nama atau kombinasi yang berbeda.',
         ]);
     }
 
@@ -183,13 +181,19 @@ class KegiatanController extends Controller
     {
         $sharedActivity = $this->attendanceAuthorizationService
             ->isSharedActivityName((string) $request->input('nama_kegiatan'));
+        // Form kegiatan tidak lagi mengirim jenis_kegiatan. Saat mengedit data
+        // lama, pakai nilai tersimpan agar pengecualian Aula tetap berlaku.
+        $ruangBelajarInput = $request->input('jenis_kegiatan')
+            ?? ($kegiatan instanceof Kegiatan ? $kegiatan->jenis_kegiatan : null);
         $kelompokWajib = ! $sharedActivity
-            && ($request->input('jenis_kegiatan') !== RuangBelajar::Aula->value
+            && ($ruangBelajarInput !== RuangBelajar::Aula->value
                 || ($kegiatan instanceof Kegiatan && $kegiatan->pertemuan()->exists()));
 
         $validated = $request->validate([
             'nama_kegiatan' => ['required', 'string', 'max:150'],
-            'jenis_kegiatan' => ['required', Rule::in($this->allowedRuangBelajarValues($kegiatan))],
+            // Ruang belajar kini dikelola per pertemuan. Nilai lama masih
+            // diterima bila dikirim eksplisit, tetapi tidak lagi wajib di sini.
+            'jenis_kegiatan' => ['sometimes', 'nullable', Rule::in($this->allowedRuangBelajarValues($kegiatan))],
             'periode_sik_id' => ['required', 'exists:periode_sik,id'],
             'kelompok_id' => [
                 Rule::prohibitedIf($sharedActivity),
@@ -219,7 +223,7 @@ class KegiatanController extends Controller
      * tetap ditampilkan bila statusnya berubah agar form edit tidak kehilangan
      * nilai lama sebelum Admin menggantinya.
      *
-     * @return array{periodeSik: Collection<int, PeriodeSik>, kelompok: Collection<int, Kelompok>, ruangBelajar: array<string, string>}
+     * @return array{periodeSik: Collection<int, PeriodeSik>, kelompok: Collection<int, Kelompok>}
      */
     private function formOptions(?Kegiatan $kegiatan = null): array
     {
@@ -242,7 +246,6 @@ class KegiatanController extends Controller
         return [
             'periodeSik' => PeriodeSik::orderByDesc('tahun')->get(),
             'kelompok' => $kelompok,
-            'ruangBelajar' => RuangBelajar::options(),
         ];
     }
 

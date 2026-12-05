@@ -99,7 +99,7 @@
             <div class="col-12">
                 <div class="alert alert-light border mb-0">
                     Status pemenuhan batas kehadiran: <strong>{{ $statusRekap }}</strong>
-                    (ambang {{ number_format($minimumPercentage, 1, ',', '.') }}%).
+                    (batas {{ number_format($minimumPercentage, 1, ',', '.') }}%).
                 </div>
             </div>
         @else

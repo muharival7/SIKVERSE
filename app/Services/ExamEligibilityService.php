@@ -37,7 +37,7 @@ class ExamEligibilityService
             'eligible' => (bool) $metric['memenuhi'],
             'metric' => $metric,
             'alasan' => (bool) $metric['memenuhi']
-                ? 'Memenuhi ambang kehadiran ujian.'
+                ? 'Memenuhi batas kehadiran ujian.'
                 : $this->attendanceRecapService->thresholdRequirementMessage($metric),
         ];
     }

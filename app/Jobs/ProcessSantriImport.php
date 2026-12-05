@@ -36,9 +36,7 @@ class ProcessSantriImport implements ShouldQueue
      */
     public int $timeout = 1800;
 
-    public function __construct(public readonly int $batchId)
-    {
-    }
+    public function __construct(public readonly int $batchId) {}
 
     public function handle(SantriSpreadsheet $spreadsheet, SantriImportService $importService): void
     {
@@ -73,8 +71,9 @@ class ProcessSantriImport implements ShouldQueue
     }
 
     /**
-     * Klaim atomik: hanya batch yang masih menunggu (atau macet lebih dari 15
-     * menit) yang boleh diproses. Batch yang sudah berhasil tidak dijalankan ulang.
+     * Klaim atomik: hanya batch yang masih menunggu (atau macet melewati
+     * SantriImportBatch::STALE_AFTER_MINUTES) yang boleh diproses. Batch yang
+     * sudah berhasil tidak dijalankan ulang.
      */
     private function claimBatch(SantriImportBatch $batch): bool
     {
@@ -84,7 +83,7 @@ class ProcessSantriImport implements ShouldQueue
                 $query->where('status', SantriImportStatus::Menunggu->value)
                     ->orWhere(function ($query): void {
                         $query->where('status', SantriImportStatus::Diproses->value)
-                            ->where('started_at', '<', now()->subMinutes(15));
+                            ->where('started_at', '<', now()->subMinutes(SantriImportBatch::STALE_AFTER_MINUTES));
                     });
             })
             ->update([

@@ -136,6 +136,7 @@ function createMultiKelompokFixture(): array
             'santri_id' => $santri->id,
             'mata_pelajaran_id' => $mapel->id,
             'infrastruktur_sik_id' => $instructor->id,
+            'jenis_nilai' => 'Ujian',
             'semester' => '1',
             'tahun_ajaran' => '2026',
             'nilai' => $nilai,
@@ -149,6 +150,7 @@ function createMultiKelompokFixture(): array
         'santri_id' => $santriOther->id,
         'mata_pelajaran_id' => $mapel->id,
         'infrastruktur_sik_id' => $otherInstructor->id,
+        'jenis_nilai' => 'Ujian',
         'semester' => '1',
         'tahun_ajaran' => '2026',
         'nilai' => 70,
@@ -193,8 +195,7 @@ function nilaiMultiPayload(array $fixture, array $overrides = []): array
 {
     return array_merge([
         'santri_id' => $fixture['santriB']->id,
-        'nama_kegiatan' => 'Kegiatan Multi '.$fixture['suffix'],
-        'nama_mapel' => $fixture['mapel']->nama_mapel,
+        'jenis_nilai' => 'Ujian',
         'semester' => '2',
         'tahun_ajaran' => '2026',
         'nilai' => 93,
@@ -476,7 +477,7 @@ test('instruktur dapat menilai santri pada kelompok keduanya tanpa menukar nilai
 
     $this->assertDatabaseHas('nilai', [
         'santri_id' => $fixture['santriB']->id,
-        'mata_pelajaran_id' => $fixture['mapel']->id,
+        'jenis_nilai' => 'Ujian',
         'infrastruktur_sik_id' => $fixture['instructor']->id,
         'semester' => '2',
         'nilai' => 93,
@@ -501,10 +502,11 @@ test('instruktur dapat menilai santri pada kelompok keduanya tanpa menukar nilai
             return $santris->firstWhere('id', $fixture['santriA']->id)
                 ?->nilai->pluck('nilai')->all() === [80];
         })
-        ->assertSee($fixture['mapel']->nama_mapel);
+        ->assertSee('80,00')
+        ->assertDontSee($fixture['mapel']->nama_mapel);
 });
 
-test('instruktur tidak dapat menilai santri kelompok lain dan form edit tetap tersedia', function () {
+test('instruktur tidak dapat menilai santri kelompok lain dan halaman nilai menampilkan formulir ujian', function () {
     $fixture = createMultiKelompokFixture();
 
     $this->actingAs($fixture['instructorUser'])
@@ -521,8 +523,8 @@ test('instruktur tidak dapat menilai santri kelompok lain dan form edit tetap te
 
     $this->get(route('nilai.index', ['kelompok_id' => [$fixture['groupA']->id]]))
         ->assertOk()
-        ->assertSee('Tambah nilai')
-        ->assertSee(route('nilai.update', $fixture['nilaiA']), false)
-        ->assertSee($fixture['mapel']->nama_mapel)
+        ->assertSee('Nilai Ujian')
+        ->assertSee('Tambah Nilai Ujian')
+        ->assertSee(route('nilai.store'), false)
         ->assertDontSee($fixture['santriOther']->nama);
 });

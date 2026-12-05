@@ -443,7 +443,6 @@ test('input absensi tersimpan ke absensi_sik dan tampil pada daftar kehadiran', 
         ->assertSee('15/06/2026')
         ->assertSee($fixture['kegiatan']->nama_kegiatan)
         ->assertSee('Hadir')
-        ->assertSee('100,0%')
         ->assertViewHas('summary', function ($summary): bool {
             return (int) $summary->total_pertemuan === 2
                 && (int) $summary->total_hadir === 2

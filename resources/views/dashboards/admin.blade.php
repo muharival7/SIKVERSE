@@ -104,7 +104,7 @@
                         <strong class="admin-certificate-count-value">{{ number_format($adminStats['mahasiswaLulus']) }}</strong>
                         <span class="admin-certificate-count-label">santri dengan keputusan Lulus</span>
                     </div>
-                    <p class="admin-certificate-note">Jumlah ini mengikuti hasil evaluasi dan keputusan kelulusan terbaru. Ambang {{ $adminStats['minimumPercentageDisplay'] }} hanya syarat mengikuti ujian.</p>
+                    <p class="admin-certificate-note">Jumlah ini mengikuti hasil evaluasi dan keputusan kelulusan terbaru. Batas {{ $adminStats['minimumPercentageDisplay'] }} hanya syarat mengikuti ujian.</p>
                 </div>
 
                 <a class="sd-button sd-button-primary admin-certificate-action" href="{{ route('sertifikat-sik.index') }}">

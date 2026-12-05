@@ -11,7 +11,7 @@
         <div>
             <h2 class="page-title mb-2">Data Kegiatan SIK</h2>
             <p class="text-muted mb-0">
-                Kelola kegiatan SIK berdasarkan periode, ruang belajar, dan kelompok.
+                Kelola kegiatan SIK berdasarkan periode dan kelompok.
             </p>
         </div>
 
@@ -53,7 +53,6 @@
                         <tr>
                             <th width="60">No</th>
                             <th>Nama Kegiatan</th>
-                            <th>Ruang Belajar</th>
                             <th>Periode</th>
                             <th>Kelompok</th>
                             <th>Status</th>
@@ -72,12 +71,6 @@
 
                                 <td class="fw-semibold">
                                     {{ $item->nama_kegiatan }}
-                                </td>
-
-                                <td>
-                                    <span class="badge bg-info text-dark">
-                                        {{ \App\Enums\RuangBelajar::labelFor((string) $item->jenis_kegiatan) }}
-                                    </span>
                                 </td>
 
                                 <td>
@@ -120,7 +113,7 @@
                         @empty
 
                             <tr>
-                                <td colspan="7" class="text-center py-5">
+                                <td colspan="6" class="text-center py-5">
 
                                     <div class="text-muted">
                                         <h5>Belum ada data kegiatan</h5>

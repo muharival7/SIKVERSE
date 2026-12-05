@@ -42,27 +42,23 @@ function createRuangBelajarFixture(): array
     return compact('admin', 'periode', 'kelompok');
 }
 
-test('form tambah kegiatan menampilkan seluruh ruang belajar resmi', function () {
+test('form tambah kegiatan tidak lagi menampilkan pemilihan ruang belajar', function () {
     $fixture = createRuangBelajarFixture();
 
-    $response = $this->actingAs($fixture['admin'])
+    $this->actingAs($fixture['admin'])
         ->get(route('kegiatan.create'))
         ->assertOk()
-        ->assertSee('Ruang Belajar')
-        ->assertDontSee('Jenis Kegiatan');
-
-    foreach (RuangBelajar::cases() as $ruang) {
-        $response->assertSee($ruang->label());
-    }
+        ->assertDontSee('Ruang Belajar')
+        ->assertDontSee(RuangBelajar::C101->label())
+        ->assertDontSee('name="jenis_kegiatan"', false);
 });
 
-test('ruang belajar yang dipilih benar-benar tersimpan', function () {
+test('kegiatan baru dapat disimpan tanpa ruang belajar', function () {
     $fixture = createRuangBelajarFixture();
 
     $this->actingAs($fixture['admin'])
         ->post(route('kegiatan.store'), [
-            'nama_kegiatan' => 'Kegiatan Ruang C',
-            'jenis_kegiatan' => 'C.1.01.I',
+            'nama_kegiatan' => 'Kegiatan Tanpa Ruang',
             'periode_sik_id' => $fixture['periode']->id,
             'kelompok_id' => $fixture['kelompok']->id,
             'status' => 'Aktif',
@@ -71,12 +67,12 @@ test('ruang belajar yang dipilih benar-benar tersimpan', function () {
         ->assertSessionHasNoErrors();
 
     $this->assertDatabaseHas('kegiatan', [
-        'nama_kegiatan' => 'Kegiatan Ruang C',
-        'jenis_kegiatan' => 'C.1.01.I',
+        'nama_kegiatan' => 'Kegiatan Tanpa Ruang',
+        'jenis_kegiatan' => null,
     ]);
 });
 
-test('validasi menolak ruang belajar di luar daftar resmi', function () {
+test('validasi menolak ruang belajar di luar daftar resmi yang masih dikirim eksplisit', function () {
     $fixture = createRuangBelajarFixture();
 
     $this->actingAs($fixture['admin'])
@@ -123,7 +119,7 @@ test('ruang kelas mewajibkan kelompok sedangkan aula tidak', function () {
     ]);
 });
 
-test('form edit otomatis memilih ruang belajar tersimpan', function () {
+test('form edit kegiatan tidak menampilkan ruang belajar lama', function () {
     $fixture = createRuangBelajarFixture();
 
     $kegiatan = Kegiatan::create([
@@ -134,29 +130,27 @@ test('form edit otomatis memilih ruang belajar tersimpan', function () {
         'status' => 'Aktif',
     ]);
 
-    $response = $this->actingAs($fixture['admin'])
+    $this->actingAs($fixture['admin'])
         ->get(route('kegiatan.edit', $kegiatan))
         ->assertOk()
-        ->assertSee('J.2.03.I — Imam Al Biruni');
-
-    $response->assertSee('<option value="J.2.03.I" selected>', false);
+        ->assertDontSee('Ruang Belajar')
+        ->assertDontSee(RuangBelajar::J203->label());
 });
 
-test('perubahan ruang belajar tersimpan dan tampil di daftar kegiatan', function () {
+test('update kegiatan tanpa ruang belajar mempertahankan nilai lama', function () {
     $fixture = createRuangBelajarFixture();
 
     $kegiatan = Kegiatan::create([
         'periode_sik_id' => $fixture['periode']->id,
         'kelompok_id' => $fixture['kelompok']->id,
-        'nama_kegiatan' => 'Kegiatan Ganti Ruang',
+        'nama_kegiatan' => 'Kegiatan Ganti Nama',
         'jenis_kegiatan' => 'C.1.06.I',
         'status' => 'Aktif',
     ]);
 
     $this->actingAs($fixture['admin'])
         ->put(route('kegiatan.update', $kegiatan), [
-            'nama_kegiatan' => 'Kegiatan Ganti Ruang',
-            'jenis_kegiatan' => 'C.1.08.I',
+            'nama_kegiatan' => 'Kegiatan Ganti Nama Baru',
             'periode_sik_id' => $fixture['periode']->id,
             'kelompok_id' => $fixture['kelompok']->id,
             'status' => 'Aktif',
@@ -166,17 +160,46 @@ test('perubahan ruang belajar tersimpan dan tampil di daftar kegiatan', function
 
     $this->assertDatabaseHas('kegiatan', [
         'id' => $kegiatan->id,
-        'jenis_kegiatan' => 'C.1.08.I',
+        'nama_kegiatan' => 'Kegiatan Ganti Nama Baru',
+        'jenis_kegiatan' => 'C.1.06.I',
     ]);
 
     $this->actingAs($fixture['admin'])
         ->get(route('kegiatan.index'))
         ->assertOk()
-        ->assertSee('Ruang Belajar')
-        ->assertSee('C.1.08.I — Imam Al Zahrawi');
+        ->assertDontSee('<th>Ruang Belajar</th>', false)
+        ->assertSee('Kegiatan Ganti Nama Baru');
 });
 
-test('data lama kelas dan aula tetap tampil tanpa konversi', function () {
+test('kegiatan aula lama tanpa kelompok tetap dapat disimpan saat diedit', function () {
+    $fixture = createRuangBelajarFixture();
+
+    $legacyAula = Kegiatan::create([
+        'periode_sik_id' => $fixture['periode']->id,
+        'kelompok_id' => null,
+        'nama_kegiatan' => 'Kegiatan Aula Lama',
+        'jenis_kegiatan' => 'Aula',
+        'status' => 'Aktif',
+    ]);
+
+    $this->actingAs($fixture['admin'])
+        ->put(route('kegiatan.update', $legacyAula), [
+            'nama_kegiatan' => 'Kegiatan Aula Lama Baru',
+            'periode_sik_id' => $fixture['periode']->id,
+            'status' => 'Aktif',
+        ])
+        ->assertRedirect(route('kegiatan.index'))
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('kegiatan', [
+        'id' => $legacyAula->id,
+        'nama_kegiatan' => 'Kegiatan Aula Lama Baru',
+        'jenis_kegiatan' => 'Aula',
+        'kelompok_id' => null,
+    ]);
+});
+
+test('data lama kelas dan aula tetap tersimpan tanpa konversi', function () {
     $fixture = createRuangBelajarFixture();
 
     $legacyKelas = Kegiatan::create([
@@ -201,14 +224,8 @@ test('data lama kelas dan aula tetap tampil tanpa konversi', function () {
         ->assertSee('Kegiatan Lama Aula');
 
     $this->actingAs($fixture['admin'])
-        ->get(route('kegiatan.edit', $legacyKelas))
-        ->assertOk()
-        ->assertSee('Kelas (data lama)');
-
-    $this->actingAs($fixture['admin'])
         ->put(route('kegiatan.update', $legacyKelas), [
             'nama_kegiatan' => 'Kegiatan Lama Kelas',
-            'jenis_kegiatan' => 'Kelas',
             'periode_sik_id' => $fixture['periode']->id,
             'kelompok_id' => $fixture['kelompok']->id,
             'status' => 'Aktif',

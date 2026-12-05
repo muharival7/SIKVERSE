@@ -82,16 +82,14 @@ function examGradeUniquenessPayload(array $fixture, array $overrides = []): arra
 {
     return array_merge([
         'santri_id' => $fixture['santri']->id,
-        'kegiatan_id' => $fixture['kegiatan']->id,
         'jenis_nilai' => 'Ujian',
-        'nama_mapel' => 'Ujian SIK '.$fixture['suffix'],
         'semester' => '1',
         'tahun_ajaran' => '2026/2027',
         'nilai' => 90,
     ], $overrides);
 }
 
-test('santri dapat memperoleh satu nilai ujian akhir pada suatu kegiatan SIK', function () {
+test('santri dapat memperoleh satu nilai ujian untuk semester dan tahun ajaran', function () {
     $fixture = createExamGradeUniquenessFixture();
 
     $this->actingAs($fixture['instructorUser'])
@@ -101,67 +99,59 @@ test('santri dapat memperoleh satu nilai ujian akhir pada suatu kegiatan SIK', f
 
     $this->assertDatabaseHas('nilai', [
         'santri_id' => $fixture['santri']->id,
-        'kegiatan_id' => $fixture['kegiatan']->id,
         'jenis_nilai' => 'Ujian',
         'nilai' => 90,
     ]);
 });
 
-test('nilai ujian akhir tanpa kegiatan SIK ditolak dengan pesan yang jelas', function () {
+test('nilai ujian dapat disimpan tanpa mengirim kegiatan SIK atau materi', function () {
     $fixture = createExamGradeUniquenessFixture();
-
-    $this->actingAs($fixture['instructorUser'])
-        ->post(route('nilai.store'), examGradeUniquenessPayload($fixture, [
-            'kegiatan_id' => '',
-        ]))
-        ->assertSessionHasErrors('kegiatan_id');
-
-    $this->assertDatabaseMissing('nilai', [
-        'santri_id' => $fixture['santri']->id,
-        'jenis_nilai' => 'Ujian',
-    ]);
-});
-
-test('santri tidak dapat memperoleh nilai ujian akhir kedua pada kegiatan SIK yang sama', function () {
-    $fixture = createExamGradeUniquenessFixture();
-
-    $this->actingAs($fixture['instructorUser'])
-        ->post(route('nilai.store'), examGradeUniquenessPayload($fixture))
-        ->assertRedirect(route('nilai.index'))
-        ->assertSessionHasNoErrors();
-
-    $this->post(route('nilai.store'), examGradeUniquenessPayload($fixture, [
-        'nama_mapel' => 'Ujian SIK Ulang '.$fixture['suffix'],
-        'nilai' => 95,
-    ]))
-        ->assertSessionHasErrors('jenis_nilai');
-
-    expect(Nilai::query()
-        ->where('santri_id', $fixture['santri']->id)
-        ->where('kegiatan_id', $fixture['kegiatan']->id)
-        ->where('jenis_nilai', 'Ujian')
-        ->count())->toBe(1);
-});
-
-test('santri dapat memperoleh nilai ujian akhir pada kegiatan SIK berbeda', function () {
-    $fixture = createExamGradeUniquenessFixture();
-    $kegiatanLain = Kegiatan::query()->create([
-        'periode_sik_id' => $fixture['periode']->id,
-        'kelompok_id' => $fixture['kelompok']->id,
-        'nama_kegiatan' => 'Kegiatan Ujian B '.$fixture['suffix'],
-        'jenis_kegiatan' => 'Aula',
-        'status' => 'Aktif',
-    ]);
 
     $payload = examGradeUniquenessPayload($fixture);
+    unset($payload['jenis_nilai']);
 
     $this->actingAs($fixture['instructorUser'])
         ->post(route('nilai.store'), $payload)
         ->assertRedirect(route('nilai.index'))
         ->assertSessionHasNoErrors();
 
-    $this->post(route('nilai.store'), array_merge($payload, [
-        'kegiatan_id' => $kegiatanLain->id,
+    $this->assertDatabaseHas('nilai', [
+        'santri_id' => $fixture['santri']->id,
+        'jenis_nilai' => 'Ujian',
+        'nilai' => 90,
+    ]);
+});
+
+test('santri tidak dapat memperoleh nilai ujian kedua pada semester dan tahun yang sama', function () {
+    $fixture = createExamGradeUniquenessFixture();
+
+    $this->actingAs($fixture['instructorUser'])
+        ->post(route('nilai.store'), examGradeUniquenessPayload($fixture))
+        ->assertRedirect(route('nilai.index'))
+        ->assertSessionHasNoErrors();
+
+    $this->post(route('nilai.store'), examGradeUniquenessPayload($fixture, [
+        'nilai' => 95,
+    ]))
+        ->assertSessionHasErrors('jenis_nilai');
+
+    expect(Nilai::query()
+        ->where('santri_id', $fixture['santri']->id)
+        ->where('jenis_nilai', 'Ujian')
+        ->count())->toBe(1);
+});
+
+test('santri dapat memperoleh nilai ujian pada semester berbeda', function () {
+    $fixture = createExamGradeUniquenessFixture();
+
+    $this->actingAs($fixture['instructorUser'])
+        ->post(route('nilai.store'), examGradeUniquenessPayload($fixture))
+        ->assertRedirect(route('nilai.index'))
+        ->assertSessionHasNoErrors();
+
+    $this->post(route('nilai.store'), examGradeUniquenessPayload($fixture, [
+        'semester' => '3',
+        'nilai' => 95,
     ]))
         ->assertRedirect(route('nilai.index'))
         ->assertSessionHasNoErrors();
@@ -169,55 +159,31 @@ test('santri dapat memperoleh nilai ujian akhir pada kegiatan SIK berbeda', func
     expect(Nilai::query()
         ->where('santri_id', $fixture['santri']->id)
         ->where('jenis_nilai', 'Ujian')
-        ->pluck('kegiatan_id')
-        ->sort()
-        ->values()
-        ->all())->toBe([$fixture['kegiatan']->id, $kegiatanLain->id]);
+        ->count())->toBe(2);
 });
 
-test('nilai harian tetap dapat dicatat berulang sesuai aturan yang berlaku', function () {
+test('nilai harian ditolak backend dan tidak dapat dicatat berulang', function () {
     $fixture = createExamGradeUniquenessFixture();
 
     $this->actingAs($fixture['instructorUser'])
         ->post(route('nilai.store'), examGradeUniquenessPayload($fixture, [
             'jenis_nilai' => 'Harian',
-            'nama_mapel' => 'Latihan Harian A '.$fixture['suffix'],
         ]))
-        ->assertRedirect(route('nilai.index'))
-        ->assertSessionHasNoErrors();
+        ->assertSessionHasErrors('jenis_nilai');
 
     $this->post(route('nilai.store'), examGradeUniquenessPayload($fixture, [
         'jenis_nilai' => 'Harian',
-        'nama_mapel' => 'Latihan Harian B '.$fixture['suffix'],
     ]))
-        ->assertRedirect(route('nilai.index'))
-        ->assertSessionHasNoErrors();
+        ->assertSessionHasErrors('jenis_nilai');
 
     expect(Nilai::query()
         ->where('santri_id', $fixture['santri']->id)
         ->where('jenis_nilai', 'Harian')
-        ->count())->toBe(2);
-
-    $this->assertDatabaseHas('nilai', [
-        'santri_id' => $fixture['santri']->id,
-        'kegiatan_id' => $fixture['kegiatan']->id,
-        'jenis_nilai' => 'Harian',
-    ]);
+        ->count())->toBe(0);
 });
 
 test('constraint database mencegah duplikasi nilai ujian akhir pada permintaan bersamaan', function () {
     $fixture = createExamGradeUniquenessFixture();
-    $atribut = [
-        'santri_id' => $fixture['santri']->id,
-        'kegiatan_id' => $fixture['kegiatan']->id,
-        'jenis_nilai' => 'Ujian',
-        'infrastruktur_sik_id' => $fixture['instructor']->id,
-        'semester' => '1',
-        'tahun_ajaran' => '2026/2027',
-        'nilai' => 90,
-    ];
-
-    // Pastikan foreign key ke mata pelajaran tersedia tanpa mengubah data historis.
     $mataPelajaran = MataPelajaran::query()->create([
         'kode_mapel' => 'UX-'.$fixture['suffix'],
         'nama_mapel' => 'Ujian Constraint '.$fixture['suffix'],
@@ -225,7 +191,15 @@ test('constraint database mencegah duplikasi nilai ujian akhir pada permintaan b
         'semester' => 1,
         'status' => true,
     ]);
-    $atribut['mata_pelajaran_id'] = $mataPelajaran->id;
+    $atribut = [
+        'santri_id' => $fixture['santri']->id,
+        'mata_pelajaran_id' => $mataPelajaran->id,
+        'jenis_nilai' => 'Ujian',
+        'infrastruktur_sik_id' => $fixture['instructor']->id,
+        'semester' => '1',
+        'tahun_ajaran' => '2026/2027',
+        'nilai' => 90,
+    ];
 
     Nilai::query()->create($atribut);
 
@@ -243,7 +217,6 @@ test('constraint database mencegah duplikasi nilai ujian akhir pada permintaan b
 
     expect(Nilai::query()
         ->where('santri_id', $fixture['santri']->id)
-        ->where('kegiatan_id', $fixture['kegiatan']->id)
         ->where('jenis_nilai', 'Ujian')
         ->count())->toBe(1);
 });

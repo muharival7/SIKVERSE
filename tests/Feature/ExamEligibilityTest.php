@@ -80,9 +80,7 @@ function examEligibilityPayload(array $fixture, array $overrides = []): array
 {
     return array_merge([
         'santri_id' => $fixture['santri']->id,
-        'kegiatan_id' => $fixture['kegiatan']->id,
         'jenis_nilai' => 'Ujian',
-        'nama_mapel' => 'Ujian SIK',
         'semester' => '1',
         'tahun_ajaran' => '2026/2027',
         'nilai' => 90,
@@ -119,7 +117,7 @@ test('nilai ujian ditolak bila kehadiran di bawah ambang 85 persen', function ()
     ]);
 });
 
-test('nilai harian tetap dapat dicatat tanpa syarat kehadiran ujian', function () {
+test('nilai harian ditolak backend tanpa syarat kehadiran ujian', function () {
     $fixture = createExamEligibilityFixture(13);
 
     $this->actingAs($fixture['instructorUser'])
@@ -127,16 +125,15 @@ test('nilai harian tetap dapat dicatat tanpa syarat kehadiran ujian', function (
             'jenis_nilai' => 'Harian',
             'nama_mapel' => 'Latihan Harian',
         ]))
-        ->assertRedirect(route('nilai.index'))
-        ->assertSessionHasNoErrors();
+        ->assertSessionHasErrors('jenis_nilai');
 
-    $this->assertDatabaseHas('nilai', [
+    $this->assertDatabaseMissing('nilai', [
         'santri_id' => $fixture['santri']->id,
         'jenis_nilai' => 'Harian',
     ]);
 });
 
-test('mengubah nilai harian menjadi ujian ditolak untuk santri tidak eligible', function () {
+test('mengubah nilai harian menjadi ujian ditolak karena baris lama bukan bagian alur ujian', function () {
     $fixture = createExamEligibilityFixture(13);
     $nilai = Nilai::query()->create([
         'santri_id' => $fixture['santri']->id,
@@ -151,10 +148,9 @@ test('mengubah nilai harian menjadi ujian ditolak untuk santri tidak eligible', 
     $this->actingAs($fixture['instructorUser'])
         ->put(route('nilai.update', $nilai), examEligibilityPayload($fixture, [
             'jenis_nilai' => 'Ujian',
-            'nama_mapel' => 'Latihan Harian',
             'nilai' => 95,
         ]))
-        ->assertSessionHasErrors('jenis_nilai');
+        ->assertForbidden();
 
     expect($nilai->fresh()->jenis_nilai)->toBe('Harian');
 });
@@ -166,6 +162,25 @@ test('halaman nilai menampilkan badge kelayakan ujian', function () {
         ->get(route('nilai.index'))
         ->assertOk()
         ->assertSee('Kelayakan ujian: Memenuhi');
+});
+
+test('halaman nilai menampilkan rincian kehadiran dan formulir nilai ujian', function () {
+    $fixture = createExamEligibilityFixture(14);
+
+    $this->actingAs($fixture['instructorUser'])
+        ->get(route('nilai.index'))
+        ->assertOk()
+        ->assertSee('Rincian kehadiran')
+        ->assertSee('Pertemuan Terlaksana')
+        ->assertSee('Batas kehadiran')
+        ->assertSee('85,0%')
+        ->assertSee('data-metric-hadir="'.$fixture['santri']->id.'">14', false)
+        ->assertSee('data-metric-total="'.$fixture['santri']->id.'">16', false)
+        ->assertSee('data-metric-persentase="'.$fixture['santri']->id.'">87,50%', false)
+        ->assertSee('Tambah Nilai Ujian')
+        ->assertSee('Simpan Nilai Ujian')
+        ->assertSee('name="nilai"', false)
+        ->assertDontSee('Jenis nilai');
 });
 
 /** @param array<string, mixed> $fixture */

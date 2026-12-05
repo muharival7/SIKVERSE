@@ -622,3 +622,21 @@ test('input page shows existing attendance as disabled', function () {
         ->assertOk()
         ->assertSee('Sudah tercatat');
 });
+
+test('rabu mengaji index tidak menampilkan kartu statistik dan filter tetap berfungsi', function () {
+    $fixture = makeRabuMengajiFixture();
+
+    $this->actingAs($fixture['admin'])
+        ->get(route('rabu-mengaji.index'))
+        ->assertOk()
+        ->assertDontSee('Total Hadir')
+        ->assertDontSee('Total Izin')
+        ->assertDontSee('Total Sakit')
+        ->assertDontSee('Total Alpha')
+        ->assertDontSee('Persentase hadir')
+        ->assertSee('Cari nama santri')
+        ->assertSee('Tanggal pelaksanaan')
+        ->assertSee('Daftar kehadiran Rabu Mengaji')
+        ->assertSee('Reset')
+        ->assertSee('Santri Sistem Informasi');
+});

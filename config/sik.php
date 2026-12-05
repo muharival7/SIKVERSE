@@ -9,7 +9,7 @@ return [
         ),
     ],
     'attendance' => [
-        // Keputusan pengguna: ambang dihitung dari pertemuan yang benar-benar
+        // Keputusan pengguna: batas dihitung dari pertemuan yang benar-benar
         // Terlaksana. Pertemuan Dibatalkan/Terjadwal tidak menjadi penyebut,
         // dan tidak ada jumlah pertemuan tetap yang dijadikan kebijakan.
         'minimum_percentage' => 85,

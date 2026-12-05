@@ -13,6 +13,13 @@ class SantriImportBatch extends Model
     /** @use HasFactory<SantriImportBatchFactory> */
     use HasFactory;
 
+    /**
+     * Batch berstatus Diproses dianggap macet setelah melewati batas waktu job.
+     * Nilai ini harus lebih besar dari timeout job agar proses yang masih
+     * berjalan tidak dijalankan ulang secara bersamaan.
+     */
+    public const STALE_AFTER_MINUTES = 35;
+
     protected $fillable = [
         'token',
         'import_token',
@@ -60,5 +67,12 @@ class SantriImportBatch extends Model
     public function periode(): BelongsTo
     {
         return $this->belongsTo(PeriodeSik::class, 'periode_sik_id');
+    }
+
+    public function isStale(): bool
+    {
+        return $this->status === SantriImportStatus::Diproses
+            && $this->started_at !== null
+            && $this->started_at->lt(now()->subMinutes(self::STALE_AFTER_MINUTES));
     }
 }

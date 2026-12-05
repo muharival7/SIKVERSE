@@ -13,10 +13,6 @@
         <div class="alert alert-danger" role="alert"><strong>File belum dapat diproses.</strong><ul class="mb-0 mt-2">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
     @endif
 
-    @if ($failure = session('import_failure'))
-        <div class="alert alert-danger"><strong>Import gagal.</strong> {{ $failure['message'] }}</div>
-    @endif
-
     <div class="row g-4">
         <div class="col-12 col-lg-5">
             <section class="card border-0 shadow-sm h-100">
@@ -39,7 +35,7 @@
                         @if (config('sik.auth.require_email_verification'))
                             <li class="text-danger">Email asli wajib diisi karena verifikasi email aktif.</li>
                         @else
-                            <li>Email boleh kosong; sistem membuat username dari NIM. Password sementara tersedia setelah import.</li>
+                            <li>Email boleh kosong; sistem membuat username dari NIM. Password sementara tersedia di halaman status setelah proses antrean selesai.</li>
                         @endif
                         <li>Format harus .xlsx, maksimal 10 MB dan 1.500 baris data. Kolom NIM sebaiknya bertipe teks.</li>
                     </ul>
@@ -51,7 +47,7 @@
             <section class="card border-0 shadow-sm h-100">
                 <div class="card-body p-4">
                     <h2 class="h5 fw-bold">2. Unggah dan pratinjau</h2>
-                    <p class="text-muted">Belum ada data yang disimpan pada tahap ini. Admin meninjau hasil terlebih dahulu dan menekan Import untuk menyimpan.</p>
+                    <p class="text-muted">Belum ada data yang disimpan pada tahap ini. Admin meninjau hasil terlebih dahulu, lalu menekan Import untuk mengantrekan proses pembuatan akun.</p>
                     <form action="{{ route('santris.import.preview') }}" method="POST" enctype="multipart/form-data" class="vstack gap-3">
                         @csrf
                         <div>

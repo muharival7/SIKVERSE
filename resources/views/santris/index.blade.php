@@ -1,56 +1,53 @@
 @extends('layouts.app')
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('Css/santri.css') }}?v={{ filemtime(public_path('Css/santri.css')) }}">
+@endpush
+
 @section('content')
 <div class="container-fluid py-4 px-4 px-xl-5">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-            <span class="text-uppercase fw-bold small" style="color:#760d12;letter-spacing:.14em">Pengelolaan peserta SIK</span>
-            <h1 class="h2 fw-bold mt-1 mb-1">Data Santri</h1>
-            <p class="text-muted mb-0">Kelola identitas, kelompok, periode, status, dan akun santri dalam satu halaman.</p>
+    <header class="santri-toolbar mb-4">
+        <div class="santri-toolbar-heading">
+            <span class="santri-toolbar-eyebrow">Pengelolaan peserta SIK</span>
+            <h1 class="santri-toolbar-title">Data Santri</h1>
+            <p class="santri-toolbar-description">Kelola identitas, kelompok, periode, status, dan akun santri dalam satu halaman.</p>
         </div>
-        <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('kelompok.index') }}" class="btn btn-outline-secondary">Kelola Kelompok</a>
-            <a href="{{ route('anggota-periode-sik.create') }}" class="btn btn-outline-secondary">Tetapkan Kelompok</a>
-            <a href="{{ route('periode-sik.index') }}" class="btn btn-outline-secondary">Periode SIK</a>
-            <a href="{{ route('nilai.index') }}" class="btn btn-outline-secondary"><x-sik-icon name="book" class="me-1" /> Rekap Nilai Santri</a>
-            <a href="{{ route('santris.import') }}" class="btn btn-outline-danger"><x-sik-icon name="upload" class="me-1" /> Import Excel</a>
-            <a href="{{ route('santris.create') }}" class="btn btn-primary">+ Tambah Santri</a>
+
+        <div class="santri-toolbar-actions">
+            <nav class="santri-toolbar-support" aria-label="Aksi pendukung data santri">
+                <a href="{{ route('kelompok.index') }}" class="btn santri-btn santri-btn--support">
+                    <x-sik-icon name="group" />
+                    <span>Kelola Kelompok</span>
+                </a>
+                <a href="{{ route('anggota-periode-sik.create') }}" class="btn santri-btn santri-btn--support">
+                    <x-sik-icon name="users" />
+                    <span>Tetapkan Kelompok</span>
+                </a>
+                <a href="{{ route('periode-sik.index') }}" class="btn santri-btn santri-btn--support">
+                    <x-sik-icon name="calendar" />
+                    <span>Periode SIK</span>
+                </a>
+                <a href="{{ route('nilai.index') }}" class="btn santri-btn santri-btn--support">
+                    <x-sik-icon name="book" />
+                    <span>Rekap Nilai Santri</span>
+                </a>
+            </nav>
+
+            <div class="santri-toolbar-primary">
+                <a href="{{ route('santris.import') }}" class="btn santri-btn santri-btn--import">
+                    <x-sik-icon name="upload" />
+                    <span>Import Excel</span>
+                </a>
+                <a href="{{ route('santris.create') }}" class="btn santri-btn santri-btn--primary">
+                    <x-sik-icon name="user" />
+                    <span>Tambah Santri</span>
+                </a>
+            </div>
         </div>
-    </div>
+    </header>
 
     @if (session('success'))<div class="alert alert-success alert-dismissible fade show" role="alert">{{ session('success') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button></div>@endif
     @if (session('error'))<div class="alert alert-danger alert-dismissible fade show" role="alert">{{ session('error') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button></div>@endif
-
-    @if ($failure = session('import_failure'))
-        <div class="alert alert-danger"><strong>Import dibatalkan.</strong> {{ $failure['message'] }} Jumlah baris gagal disimpan: {{ number_format($failure['failed']) }}.</div>
-    @endif
-
-    @if ($result = session('import_result'))
-        <section class="card border-0 shadow-sm mb-4" aria-labelledby="import-result-title">
-            <div class="card-body p-4">
-                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                    <div>
-                        <span class="text-uppercase fw-bold small text-success" style="letter-spacing:.12em">Import selesai</span>
-                        <h2 id="import-result-title" class="h5 fw-bold mt-1">Ringkasan hasil import</h2>
-                        <p class="text-muted mb-0">Santri baru sudah terhubung ke kelompok aktif dan periode yang dikenali pada file.</p>
-                    </div>
-                    <div class="d-flex flex-wrap gap-2">
-                        <span class="badge text-bg-success p-2">Berhasil {{ number_format($result['created']) }}</span>
-                        <span class="badge text-bg-warning p-2">Tidak valid {{ number_format($result['invalid']) }}</span>
-                        <span class="badge text-bg-secondary p-2">Duplikat {{ number_format($result['duplicate']) }}</span>
-                        <span class="badge text-bg-danger p-2">Gagal {{ number_format($result['failed']) }}</span>
-                    </div>
-                </div>
-                @if ($result['email_failures'] > 0)<div class="alert alert-warning mt-3 mb-0">{{ $result['email_failures'] }} email verifikasi belum berhasil dikirim. Periksa konfigurasi email dan kirim ulang verifikasi dari akun terkait.</div>@endif
-                @if ($result['credentials_available'])
-                    <div class="alert alert-info mt-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
-                        <span>File kredensial sementara hanya dapat diunduh satu kali. Simpan dan bagikan dengan aman; santri diminta mengganti kata sandi saat masuk.</span>
-                        <a class="btn btn-sm btn-outline-primary text-nowrap" href="{{ route('santris.import.credentials', session('santri_credentials_token')) }}">Unduh kredensial CSV</a>
-                    </div>
-                @endif
-            </div>
-        </section>
-    @endif
 
     <div class="row g-3 mb-4">
         <div class="col-sm-6 col-xl-4"><div class="card h-100 border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Total Santri</div><div class="fs-3 fw-bold" style="color:#760d12">{{ number_format($totalSantri) }}</div></div></div></div>

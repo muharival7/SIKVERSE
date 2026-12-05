@@ -69,7 +69,7 @@
 
     <p class="small text-muted mb-4">
         Total dan persentase mengikuti aturan rekap SIKVERSE: hanya pertemuan berstatus Terlaksana yang dihitung,
-        dengan ambang {{ number_format($minimumPercentage, 2, ',', '.') }}%.
+        dengan batas {{ number_format($minimumPercentage, 2, ',', '.') }}%.
     </p>
 
     <section class="attendance-table-card card border-0 shadow-sm" aria-labelledby="attendance-history-title">

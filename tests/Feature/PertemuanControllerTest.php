@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\RuangBelajar;
 use App\Enums\UserRole;
 use App\Models\AbsensiSik;
 use App\Models\AnggotaPeriodeSik;
@@ -302,4 +303,128 @@ test('pertemuan tanpa absensi dapat dihapus', function () {
     $this->assertDatabaseMissing('pertemuan', [
         'id' => $fixture['pertemuan']->id,
     ]);
+});
+
+test('form tambah pertemuan menampilkan pilihan ruang belajar', function () {
+    $fixture = createPertemuanFixture();
+
+    $this->actingAs($fixture['admin'])
+        ->get(route('pertemuan.create'))
+        ->assertOk()
+        ->assertSee('Ruang Belajar')
+        ->assertSee(RuangBelajar::C102->label())
+        ->assertSee(RuangBelajar::J203->label())
+        ->assertSee('Pilih ruang belajar');
+});
+
+test('ruang belajar pertemuan tersimpan saat dibuat', function () {
+    $fixture = createPertemuanFixture();
+
+    $this->actingAs($fixture['admin'])
+        ->post(route('pertemuan.store'), [
+            'kegiatan_id' => $fixture['kegiatan']->id,
+            'ruang_belajar' => RuangBelajar::C102->value,
+            'pertemuan_ke' => 2,
+            'tanggal' => '2026-06-16',
+            'status' => 'Terjadwal',
+            'kelompok_host_id' => $fixture['kelompok']->id,
+        ])
+        ->assertRedirect(route('pertemuan.index'))
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('pertemuan', [
+        'kegiatan_id' => $fixture['kegiatan']->id,
+        'pertemuan_ke' => 2,
+        'ruang_belajar' => RuangBelajar::C102->value,
+    ]);
+});
+
+test('form edit pertemuan memilih ruang belajar yang tersimpan', function () {
+    $fixture = createPertemuanFixture();
+
+    $fixture['pertemuan']->update(['ruang_belajar' => RuangBelajar::J203->value]);
+
+    $this->actingAs($fixture['admin'])
+        ->get(route('pertemuan.edit', $fixture['pertemuan']))
+        ->assertOk()
+        ->assertSee('<option value="'.RuangBelajar::J203->value.'" selected>', false);
+});
+
+test('ruang belajar pertemuan dapat diperbarui', function () {
+    $fixture = createPertemuanFixture();
+
+    $fixture['pertemuan']->update(['ruang_belajar' => RuangBelajar::C102->value]);
+
+    $this->actingAs($fixture['admin'])
+        ->put(route('pertemuan.update', $fixture['pertemuan']), [
+            'kegiatan_id' => $fixture['kegiatan']->id,
+            'ruang_belajar' => RuangBelajar::J203->value,
+            'pertemuan_ke' => 1,
+            'tanggal' => '2026-06-15',
+            'status' => 'Terjadwal',
+            'kelompok_host_id' => $fixture['kelompok']->id,
+        ])
+        ->assertRedirect(route('pertemuan.index'))
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('pertemuan', [
+        'id' => $fixture['pertemuan']->id,
+        'ruang_belajar' => RuangBelajar::J203->value,
+    ]);
+});
+
+test('validasi menolak ruang belajar pertemuan di luar daftar resmi', function () {
+    $fixture = createPertemuanFixture();
+
+    $this->actingAs($fixture['admin'])
+        ->post(route('pertemuan.store'), [
+            'kegiatan_id' => $fixture['kegiatan']->id,
+            'ruang_belajar' => 'C.1.03.I',
+            'pertemuan_ke' => 2,
+            'tanggal' => '2026-06-16',
+            'status' => 'Terjadwal',
+            'kelompok_host_id' => $fixture['kelompok']->id,
+        ])
+        ->assertSessionHasErrors('ruang_belajar');
+});
+
+test('daftar pertemuan menampilkan ruang belajar tiap pertemuan', function () {
+    $fixture = createPertemuanFixture();
+
+    $fixture['pertemuan']->update(['ruang_belajar' => RuangBelajar::C102->value]);
+
+    $secondKegiatan = Kegiatan::create([
+        'periode_sik_id' => $fixture['periode']->id,
+        'kelompok_id' => $fixture['kelompok']->id,
+        'nama_kegiatan' => 'Kegiatan Ruang Kedua',
+        'jenis_kegiatan' => null,
+        'status' => 'Aktif',
+    ]);
+
+    Pertemuan::create([
+        'kegiatan_id' => $secondKegiatan->id,
+        'ruang_belajar' => RuangBelajar::J203->value,
+        'pertemuan_ke' => 1,
+        'tanggal' => '2026-06-16',
+        'status' => 'Terjadwal',
+        'kelompok_host_id' => $fixture['kelompok']->id,
+    ]);
+
+    $this->actingAs($fixture['admin'])
+        ->get(route('pertemuan.index'))
+        ->assertOk()
+        ->assertSee('Ruang Belajar')
+        ->assertSee(RuangBelajar::C102->label())
+        ->assertSee(RuangBelajar::J203->label());
+});
+
+test('daftar pertemuan memakai ruang belajar kegiatan lama sebagai cadangan', function () {
+    $fixture = createPertemuanFixture();
+
+    $fixture['kegiatan']->update(['jenis_kegiatan' => RuangBelajar::C102->value]);
+
+    $this->actingAs($fixture['admin'])
+        ->get(route('pertemuan.index'))
+        ->assertOk()
+        ->assertSee(RuangBelajar::C102->label());
 });
