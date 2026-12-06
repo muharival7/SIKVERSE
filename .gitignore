@@ -3,6 +3,11 @@
 .env
 .env.backup
 .env.production
+.env.uat
+.env.e2e
+/tests/e2e/.auth
+/test-results
+/storage/app/e2e-report
 .phpactor.json
 .phpunit.result.cache
 /.codex

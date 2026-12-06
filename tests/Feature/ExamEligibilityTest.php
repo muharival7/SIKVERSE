@@ -117,6 +117,16 @@ test('nilai ujian ditolak bila kehadiran di bawah ambang 85 persen', function ()
     ]);
 });
 
+test('pesan penolakan ujian hanya memuat ringkasan syarat kehadiran', function () {
+    $fixture = createExamEligibilityFixture(13);
+
+    $this->actingAs($fixture['instructorUser'])
+        ->post(route('nilai.store'), examEligibilityPayload($fixture))
+        ->assertSessionHasErrors([
+            'jenis_nilai' => 'Santri belum memenuhi syarat kehadiran 85% untuk mengikuti ujian.',
+        ]);
+});
+
 test('nilai harian ditolak backend tanpa syarat kehadiran ujian', function () {
     $fixture = createExamEligibilityFixture(13);
 

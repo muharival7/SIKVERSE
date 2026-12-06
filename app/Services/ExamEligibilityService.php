@@ -48,8 +48,7 @@ class ExamEligibilityService
             $this->attendanceRecapService->minimumPercentage()
         ).'%';
 
-        return 'Santri belum memenuhi syarat kehadiran '.$minimum.' untuk mengikuti ujian. '
-            .$this->forAnggotaPeriode($anggota)['alasan'];
+        return 'Santri belum memenuhi syarat kehadiran '.$minimum.' untuk mengikuti ujian.';
     }
 
     private function isEligibleMembership(AnggotaPeriodeSik $anggota): bool
